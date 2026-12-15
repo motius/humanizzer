@@ -932,3 +932,131 @@ textarea::placeholder {
 .audit-table td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .audit-table td:nth-child(3) { white-space: nowrap; }
 .audit-more { font-size: 12px; color: var(--ink-mute); margin-top: 8px; }
+
+/* ===== OS picker install card (v1.2.4) ===== */
+.os-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 6px;
+  background: var(--bg-raise);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.os-tab {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+.os-tab:hover {
+  background: var(--panel-2);
+  color: var(--ink);
+}
+.os-tab.is-active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--accent);
+}
+
+.os-install-panel {
+  margin-top: 16px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--bg-raise);
+  border: 1px solid var(--line);
+}
+.os-install-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.os-install-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+.os-detected-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-mute);
+}
+.os-detected-note strong {
+  color: var(--accent);
+}
+
+.os-install-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.os-install-btn {
+  min-width: 200px;
+  text-decoration: none;
+  text-align: center;
+}
+.os-install-btn:hover {
+  text-decoration: none;
+}
+
+.os-install-steps {
+  margin: 0 0 0 20px;
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+.os-install-steps li {
+  margin-bottom: 6px;
+}
+.os-install-steps code {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--panel-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  color: var(--ink);
+}
+
+.os-cli-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.os-cli-row code {
+  flex: 1 1 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88rem;
+  color: var(--ink);
+  word-break: break-all;
+}
+.btn-sm {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 560px) {
+  .os-tab { flex: 1 1 calc(50% - 6px); font-size: 0.82rem; }
+  .os-install-btn { min-width: 100%; }
+}
