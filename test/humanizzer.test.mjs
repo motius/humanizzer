@@ -7,7 +7,11 @@ import { analyzeUnicode, cleanUnicode } from "../engine/unicode-cleaner.js";
 import { analyzeAISigns, humanizeProse } from "../engine/ai-signs.js";
 import { parseAnyFile, extractTextFromHtml, extractTextFromRtf, buildDownloadFilename } from "../engine/file-parser.js";
 import { tokenizeForTyping, computeTypingPlan, MAX_TYPING_DURATION_MS, TypewriterController } from "../engine/typewriter.js";
-import { runHumanizerPipeline } from "../engine/humanizer.js";
+import { runHumanizerPipeline, buildAuditTrail, auditToMarkdown, diffToUnified, diffText, diffToHtml } from "../engine/humanizer.js";
+import { computeReadability, fleschLabel } from "../engine/readability.js";
+import { computeHumanLikeness } from "../engine/human-likeness.js";
+import { buildDocx } from "../engine/docx-writer.js";
+import { extractTextFromDocx } from "../engine/file-parser.js";
 
 test("Unicode cleaner removes hidden payloads & invisibles while preserving emoji, flags, and scripts", () => {
   const hiddenTag = [..."secret"].map((c) => String.fromCodePoint(0xE0000 + c.codePointAt(0))).join("");
@@ -162,6 +166,10 @@ test("Local CLI processes stdin and files without limits and exposes --help", ()
   const help = execFileSync("node", ["bin/humanizzer.mjs", "--help"], { encoding: "utf8" });
   assert.ok(help.includes("Humanizzer"));
   assert.ok(help.includes("--app"));
+  assert.ok(help.includes("--report"));
+  assert.ok(help.includes("--diff"));
+  assert.ok(help.includes("--audit"));
+  assert.ok(help.includes("--recursive"));
 
   const piped = execFileSync("node", ["bin/humanizzer.mjs", "-"], {
     input: "Certainly! This\u200B serves as a pivotal tool. I hope this helps!",
@@ -170,6 +178,101 @@ test("Local CLI processes stdin and files without limits and exposes --help", ()
   assert.ok(!piped.includes("\u200B"));
   assert.ok(!piped.includes("Certainly!"));
   assert.ok(!piped.includes("pivotal"));
+
+  const audited = execFileSync("node", ["bin/humanizzer.mjs", "-", "--audit"], {
+    input: "Certainly! This serves as a pivotal tool.",
+    encoding: "utf8"
+  });
+  assert.ok(audited.includes("Audit Trail"));
+  assert.ok(audited.includes("WP:"));
+
+  const diffed = execFileSync("node", ["bin/humanizzer.mjs", "-", "--diff"], {
+    input: "This serves as a pivotal tool.",
+    encoding: "utf8"
+  });
+  assert.ok(diffed.includes("--- "));
+  assert.ok(diffed.includes("+++ "));
+  assert.ok(diffed.includes("@@"));
+});
+
+test("Readability engine computes Flesch, grade levels, burstiness, and TTR", () => {
+  const simple = "The cat sat on the mat. The dog ran fast. Birds fly high in the sky.";
+  const r = computeReadability(simple);
+  assert.ok(r.words > 0);
+  assert.ok(r.sentences >= 3);
+  assert.ok(r.fleschReadingEase >= 0 && r.fleschReadingEase <= 100);
+  assert.ok(r.fleschKincaidGrade >= 0);
+  assert.ok(r.gunningFog >= 0);
+  assert.ok(r.burstiness >= 0);
+  assert.ok(r.typeTokenRatio > 0 && r.typeTokenRatio <= 1);
+  assert.ok(typeof fleschLabel(r.fleschReadingEase) === "string");
+
+  const empty = computeReadability("");
+  assert.equal(empty.words, 0);
+  assert.equal(empty.fleschReadingEase, 0);
+});
+
+test("Human-likeness score rises after humanization and bands are labeled", () => {
+  const aiGloop = "Certainly! Here is a comprehensive overview. " +
+    "It is important to note that the system serves as a pivotal milestone. " +
+    "Additionally, it is not just a tool — it is a vibrant testament to progress. " +
+    "In conclusion, this fosters growth. I hope this helps!";
+  const res = runHumanizerPipeline(aiGloop);
+  assert.ok(res.humanLikenessAfter.score >= res.humanLikenessBefore.score,
+    `likeness should not decrease (${res.humanLikenessBefore.score} -> ${res.humanLikenessAfter.score})`);
+  assert.ok(typeof res.humanLikenessAfter.band === "string");
+  assert.ok(res.humanLikenessAfter.factors && typeof res.humanLikenessAfter.factors === "object");
+  // Empty input returns a neutral score without throwing.
+  assert.equal(computeHumanLikeness({}).score, 50);
+});
+
+test("Audit trail lists prose rewrites and Unicode fixes with references", () => {
+  const raw = "Certainly! This\u200B serves as a pivotal tool. I hope this helps!";
+  const res = runHumanizerPipeline(raw);
+  const trail = buildAuditTrail(res);
+  assert.ok(Array.isArray(trail) && trail.length > 0);
+  const refs = trail.map((e) => e.ref).join(" ");
+  assert.ok(refs.includes("WP:"));
+  const md = auditToMarkdown(trail);
+  assert.ok(md.includes("Audit Trail"));
+  assert.ok(md.includes("| Line |"));
+});
+
+test("Word-level and unified diff reproduce structure and flag changes", () => {
+  const before = "The quick brown fox jumps.";
+  const after = "The quick red fox leaps.";
+  const segs = diffText(before, after);
+  // equal + added reconstructs the "after" text; equal + removed reconstructs "before".
+  const rebuiltAfter = segs.filter((s) => s.type !== "removed").map((s) => s.text).join("");
+  const rebuiltBefore = segs.filter((s) => s.type !== "added").map((s) => s.text).join("");
+  assert.equal(rebuiltAfter, after);
+  assert.equal(rebuiltBefore, before);
+  const html = diffToHtml(segs);
+  assert.ok(html.includes("<del>") || html.includes("<ins>"));
+
+  const u = diffToUnified("line one\nline two\nline three", "line one\nline TWO\nline three");
+  assert.ok(u.includes("--- "));
+  assert.ok(u.includes("+++ "));
+  assert.ok(u.includes("@@"));
+  assert.ok(u.includes("-line two"));
+  assert.ok(u.includes("+line TWO"));
+  // Identical inputs produce no diff.
+  assert.equal(diffToUnified("same", "same"), "");
+});
+
+test("DOCX writer produces a valid zip that the parser reads back", async () => {
+  const text = "Hello from Humanizzer\nSecond paragraph here.";
+  const bytes = buildDocx(text);
+  assert.ok(bytes instanceof Uint8Array && bytes.length > 0);
+  // The DOCX magic PK header.
+  assert.equal(bytes[0], 0x50);
+  assert.equal(bytes[1], 0x4b);
+  // The parser joins <w:p> paragraphs with "\n\n", so each "\n" line becomes a paragraph.
+  const roundTrip = await extractTextFromDocx(bytes);
+  assert.equal(roundTrip, "Hello from Humanizzer\n\nSecond paragraph here.");
+  // A single paragraph round-trips unchanged.
+  const one = await extractTextFromDocx(buildDocx("Just one paragraph."));
+  assert.equal(one, "Just one paragraph.");
 });
 
 test("PWA assets, icons, and animated README demos exist and UI showcases Buy Me Soda & Motius", () => {
@@ -187,6 +290,9 @@ test("PWA assets, icons, and animated README demos exist and UI showcases Buy Me
   assert.equal(pkg.funding.url, sodaUrl);
   assert.equal(pkg.author, "Motius");
   assert.equal(manifest.display, "standalone");
+  assert.ok(Array.isArray(pkg.keywords) && pkg.keywords.length >= 6, "package.json exposes discovery keywords");
+  assert.ok(fs.existsSync(path.join(root, "LICENSE")), "LICENSE file present");
+  assert.ok(fs.existsSync(path.join(root, "CONTRIBUTING.md")), "CONTRIBUTING.md present");
 
   for (const asset of [
     "assets/icon-192.png",
