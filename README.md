@@ -17,6 +17,39 @@
 
 ---
 
+## Quick Install
+
+Pick your platform — one click, no sign-in, no API keys:
+
+<p align="center">
+  <a href="https://github.com/motius/humanizzer/releases/latest">
+    <img src="https://img.shields.io/badge/Windows-Download%20.exe%20%2F%20.zip-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows">
+  </a>
+  &nbsp;
+  <a href="https://github.com/motius/humanizzer/releases/latest">
+    <img src="https://img.shields.io/badge/macOS-Download%20.dmg%20%2F%20.tar.gz-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS">
+  </a>
+  &nbsp;
+  <a href="https://github.com/motius/humanizzer/releases/latest">
+    <img src="https://img.shields.io/badge/Linux-Download%20.deb%20%2F%20.tar.gz-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download for Linux">
+  </a>
+</p>
+<p align="center">
+  <a href="https://github.com/motius/humanizzer/releases/latest">
+    <img src="https://img.shields.io/badge/Android-Download%20.apk-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android">
+  </a>
+  &nbsp;
+  <a href="https://motius.github.io/humanizzer/">
+    <img src="https://img.shields.io/badge/iOS%20%2F%20Browser-Open%20Web%20App%20(PWA)-0A84FF?style=for-the-badge&logo=safari&logoColor=white" alt="Open the Web App">
+  </a>
+  &nbsp;
+  <a href="https://www.npmjs.com/package/humanizzer">
+    <img src="https://img.shields.io/badge/npm-npm%20install%20-g%20humanizzer-CB3837?style=for-the-badge&logo=npm&logoColor=white" alt="Install via npm">
+  </a>
+</p>
+
+---
+
 ## Live User Screen View
 
 Humanizzer inspects any pasted text or uploaded file, surfaces hidden Unicode and [`WP:AISIGNS`](https://en.wikipedia.org/wiki/Signs_of_AI_writing) tells inline, drops the AI-tell density score, and types the cleaned prose **word by word** at a legible pace guaranteed to finish in **less than 1 hour**:
@@ -106,9 +139,9 @@ humanizzer notes.txt --format docx --write   # export cleaned prose as .docx
 
 ---
 
+## Install & Run Locally — Zero Limits
 
-
-Humanizzer has **no word limits, no file caps, no API keys, no telemetry, and no subscriptions**. Download the release for your OS or install directly from your browser:
+Humanizzer has **no word limits, no file caps, no API keys, no telemetry, and no subscriptions**. Pick your platform and install in one click:
 
 ### Official GitHub Releases (Windows, macOS, Linux, Android)
 
@@ -116,10 +149,10 @@ Grab the latest release from **[GitHub Releases](https://github.com/motius/human
 
 | Platform | Package | How to Install |
 |---|---|---|
-| **Windows** | `Humanizzer-v1.1.0-windows-setup.exe` / `windows-portable.zip` | Run the `.exe` installer (adds Desktop & Start Menu shortcuts) or unzip and double-click `start-humanizzer.bat` |
-| **macOS** | `Humanizzer-v1.1.0-macos.dmg` / `macos.tar.gz` | Open `.dmg` and drag **Humanizzer.app** to **Applications** |
-| **Linux** | `humanizzer_1.1.0_all.deb` / `Humanizzer-v1.1.0-linux.tar.gz` | `sudo apt install ./humanizzer_1.1.0_all.deb` (Ubuntu/Debian) or extract `.tar.gz` and run `./install.sh` |
-| **Android** | `Humanizzer-v1.1.0-android.apk` | Install the APK directly for 100% offline mobile humanizing & file cleaning |
+| **Windows** | `Humanizzer-setup.exe` / `windows-portable.zip` | Run the `.exe` installer (adds Desktop & Start Menu shortcuts) or unzip and double-click `start-humanizzer.bat` |
+| **macOS** | `Humanizzer.dmg` / `macos.tar.gz` | Open `.dmg` and drag **Humanizzer.app** to **Applications** |
+| **Linux** | `humanizzer_all.deb` / `Humanizzer-linux.tar.gz` | `sudo apt install ./humanizzer_all.deb` (Ubuntu/Debian) or extract `.tar.gz` and run `./install.sh` |
+| **Android** | `Humanizzer-android.apk` | Install the APK directly for 100% offline mobile humanizing & file cleaning |
 | **iOS / Any Browser** | [Web App (PWA)](https://motius.github.io/humanizzer/) | In Safari: **Share → Add to Home Screen**; in Chrome/Edge: click **Install App** |
 
 ### 1. Mobile & Desktop App (PWA)
