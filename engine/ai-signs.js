@@ -326,7 +326,7 @@ const DETECTION_AND_REWRITE_RULES = [
     category: "puffery",
     ref: "WP:AILEGACY",
     note: "Vague 'part of a broader movement/trend' claim.",
-    pattern: /\b(?:forms\s+part\s+of\s+the\s+wider|is\s+part\s+of\s+a\s+broader)\s+(?:movement|trend|shift|effort|history)\b/gi,
+    pattern: /\b(?:forms\s+part\s+of\s+the\+wider|is\s+part\s+of\s+a\+broader)\s+(?:movement|trend|shift|effort|history)\b/gi,
     replace: (m) => matchCase(m, "fits into the wider trend")
   },
   {
@@ -894,6 +894,7 @@ export function humanizeProse(text, options = {}) {
     return {
       text: "",
       changes: 0,
+      changeLog: [],
       beforeAnalysis: analyzeAISigns(""),
       afterAnalysis: analyzeAISigns("")
     };
@@ -919,13 +920,27 @@ export function humanizeProse(text, options = {}) {
   const beforeAnalysis = analyzeAISigns(text);
   const segments = splitProtectedSegments(text);
   let changes = 0;
+  const changeLog = [];
+  const logChange = (entry) => {
+    if (changeLog.length < 5000) changeLog.push(entry);
+    changes++;
+  };
 
   const rebuilt = segments.map((seg) => {
     if (seg.type === "code") return seg.text;
     if (seg.type === "url") {
       if (!opts.cleanMarkupAndUrls) return seg.text;
       const cleanedUrl = cleanTrackingUrl(seg.text);
-      if (cleanedUrl !== seg.text) changes++;
+      if (cleanedUrl !== seg.text) {
+        logChange({
+          ruleId: "markup-url-tracking",
+          ref: "WP:UTMSOURCE",
+          category: "markup",
+          note: "Stripped AI chatbot tracking parameter from URL.",
+          before: seg.text,
+          after: cleanedUrl
+        });
+      }
       return cleanedUrl;
     }
 
@@ -941,8 +956,10 @@ export function humanizeProse(text, options = {}) {
 
       const re = new RegExp(r.pattern.source, r.pattern.flags);
       const next = chunk.replace(re, (...args) => {
-        changes++;
-        return typeof r.replace === "function" ? r.replace(...args) : r.replace;
+        const before = args[0];
+        const out = typeof r.replace === "function" ? r.replace(...args) : r.replace;
+        logChange({ ruleId: r.id, ref: r.ref, category: r.category, note: r.note, before, after: out });
+        return out;
       });
       chunk = next;
     }
@@ -950,8 +967,15 @@ export function humanizeProse(text, options = {}) {
     // Optional boldface cleanup in prose (WP:AIBOLD) when balanced/encyclopedic
     if (opts.cleanMarkupAndUrls && opts.tone !== "encyclopedic") {
       // Remove excessive inline **bold** labels like "- **Feature**: ..." -> "- Feature: ..."
-      const unbolded = chunk.replace(/^([ \t]*[-*+]\s+)\*\*([^*\n]{2,50})\*\*:/gm, (_, p1, label) => {
-        changes++;
+      const unbolded = chunk.replace(/^([ \t]*[-*+]\s+)\*\*([^*\n]{2,50})\*\*:/gm, (m, p1, label) => {
+        logChange({
+          ruleId: "wp-aibold",
+          ref: "WP:AIBOLD",
+          category: "markup",
+          note: "Removed decorative inline bold label.",
+          before: m,
+          after: `${p1}${label}:`
+        });
         return `${p1}${label}:`;
       });
       chunk = unbolded;
@@ -960,8 +984,10 @@ export function humanizeProse(text, options = {}) {
     if (opts.naturalContractions && opts.tone !== "encyclopedic") {
       for (const [re, fn] of CONTRACTION_RULES) {
         chunk = chunk.replace(re, (...args) => {
-          changes++;
-          return fn(...args);
+          const before = args[0];
+          const out = fn(...args);
+          logChange({ ruleId: "natural-contraction", ref: "WP:AIVOCAB", category: "vocabulary", note: "Natural contraction.", before, after: out });
+          return out;
         });
       }
     }
@@ -976,6 +1002,7 @@ export function humanizeProse(text, options = {}) {
   return {
     text: out,
     changes,
+    changeLog,
     beforeAnalysis,
     afterAnalysis
   };
