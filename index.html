@@ -8,7 +8,8 @@
   <title>Humanizzer — AI Text Humanizer &amp; File Cleaner</title>
   <meta name="description" content="Clean invisible Unicode and humanize AI-generated writing from any file using Wikipedia's Signs of AI Writing guide, typed word by word in under an hour. Runs locally on any browser, OS, or phone.">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0f12'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='800' font-family='system-ui,sans-serif' fill='%237ce38b'%3EH%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
   <script>
     (function () {
       var t = new URLSearchParams(location.search).get("theme");
@@ -37,10 +38,14 @@
       </a>
       <div class="nav-links">
         <a href="#workspace">Workspace</a>
+        <a href="#install">Install App</a>
         <a href="#wp-guide">WP:AISIGNS Guide</a>
         <a href="#support">Buy Me Soda</a>
       </div>
       <div class="nav-actions">
+        <button id="installAppBtn" class="install-nav-btn" type="button" aria-label="Install Humanizzer locally">
+          Install App
+        </button>
         <a
           class="soda-nav-btn"
           href="https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13"
@@ -74,8 +79,9 @@
         rewrites robotic phrasing, and types your cleaned text <strong>word by word in under an hour</strong> so every sentence stays legible.
       </p>
       <div class="pill-row">
-        <span class="pill">🔒 100% on-device — nothing uploaded</span>
-        <span class="pill">📄 Supports TXT, MD, DOCX, PDF, HTML, RTF &amp; code</span>
+        <span class="pill">🔒 100% on-device — zero limits</span>
+        <span class="pill">📲 Installable App (Windows, macOS, Linux, iOS, Android)</span>
+        <span class="pill">📄 Multi-file: TXT, MD, DOCX, PDF, HTML, RTF &amp; code</span>
         <span class="pill">⏱ Word-by-word typing guaranteed &lt; 1 hr</span>
       </div>
     </div>
@@ -104,8 +110,8 @@
 
       <div class="toolbar">
         <label class="btn btn-secondary file-btn" for="fileInput">
-          <span>Upload File</span>
-          <input id="fileInput" type="file" hidden>
+          <span>Upload Files</span>
+          <input id="fileInput" type="file" multiple hidden>
         </label>
         <button id="pasteBtn" class="btn btn-secondary" type="button">Paste Clipboard</button>
         <button id="sampleBtn" class="btn btn-ghost" type="button">Load AI Sample</button>
@@ -113,6 +119,7 @@
         <span class="spacer"></span>
         <span id="inputMeta" class="meta-text">0 words · 0 chars</span>
       </div>
+      <div id="fileQueue" class="file-queue" hidden></div>
 
       <!-- SETTINGS BAR -->
       <details class="settings-panel" open>
@@ -244,6 +251,32 @@
           aria-live="off"
         ><span id="typedText"></span><span id="typingCaret" class="caret" aria-hidden="true"></span></div>
       </div>
+    </section>
+
+    <!-- INSTALL AS LOCAL APP -->
+    <section id="install" class="card install-card" aria-labelledby="installHeading">
+      <div class="card-head">
+        <div>
+          <h2 id="installHeading">Install &amp; Run Locally — Zero Limits, Offline Ready</h2>
+          <p class="card-sub">Install Humanizzer once and use it as a standalone app with no word caps, no sign-in, and no API fees.</p>
+        </div>
+        <button id="installCardBtn" class="btn btn-primary" type="button">Install App</button>
+      </div>
+      <div class="guide-grid">
+        <article class="guide-item">
+          <h3>Desktop &amp; Android (PWA)</h3>
+          <p>Click <strong>Install App</strong> above (or the browser address bar install icon) in Chrome, Edge, or Brave to launch Humanizzer in its own app window offline.</p>
+        </article>
+        <article class="guide-item">
+          <h3>iPhone &amp; iPad (iOS / iPadOS)</h3>
+          <p>Open in Safari, tap the <strong>Share</strong> icon, and choose <strong>Add to Home Screen</strong>. Humanizzer opens full-screen like a native app.</p>
+        </article>
+        <article class="guide-item">
+          <h3>Local Launcher &amp; CLI (Any OS)</h3>
+          <p>Run <code>npm start</code> (or double-click <code>start-humanizzer.bat</code> / <code>.sh</code>) for a standalone local window, or <code>npx humanizzer file.docx --write</code> in your terminal.</p>
+        </article>
+      </div>
+      <p id="installHint" class="install-hint" hidden></p>
     </section>
 
     <!-- WIKIPEDIA REFERENCE GUIDE -->

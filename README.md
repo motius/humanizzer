@@ -1,37 +1,166 @@
 # Humanizzer
 
-**Clean invisible Unicode and humanize AI-generated writing from any file — typed word by word in under an hour.**
+<p align="center">
+  <img src="assets/icon-192.png" alt="Humanizzer app icon" width="84" height="84">
+</p>
 
-Humanizzer runs 100% locally in any modern browser on Windows, macOS, Linux, iOS, and Android. Nothing leaves your device.
+<p align="center">
+  <strong>Installable AI Humanizer &amp; Universal File Cleaner — built on Wikipedia’s <em>Signs of AI Writing</em>, typed word by word in under an hour, running locally on any device with zero limits.</strong>
+</p>
 
-## Features
+<p align="center">
+  <a href="https://en.wikipedia.org/wiki/Signs_of_AI_writing"><img src="https://img.shields.io/badge/Reference-WP%3AAISIGNS-79c0ff?style=for-the-badge" alt="Reference: Wikipedia Signs of AI Writing"></a>
+  <img src="https://img.shields.io/badge/Runtime-100%25%20Local%20%E2%80%A2%20Zero%20Limits-7ce38b?style=for-the-badge" alt="100% Local Zero Limits">
+  <img src="https://img.shields.io/badge/Install-PWA%20%E2%80%A2%20Desktop%20%E2%80%A2%20Mobile%20%E2%80%A2%20CLI-f2cc60?style=for-the-badge" alt="Installable everywhere">
+  <a href="https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13"><img src="https://img.shields.io/badge/Buy%20Me%20Soda-Motius-ff7a59?style=for-the-badge" alt="Buy Me Soda"></a>
+</p>
 
-- **Document Reference (`Wikipedia:Signs of AI writing` / `WP:AISIGNS`)**: Detects and rewrites AI vocabulary (*delve, tapestry, pivotal, underscore, showcase, leverage*), copula avoidance (*serves as a* → *is a*), puffery and legacy claims (*serves as a testament to, nestled in the heart of*), superficial `-ing` clauses, negative parallelisms (*It's not just X — it's Y*), didactic disclaimers, canned summaries, and chatbot/citation leaks (`contentReference[oaicite:...]`, `utm_source=chatgpt.com`).
-- **Context-Aware Unicode & Paste Cleaning**: Removes zero-width spaces, Trojan Source bidi overrides, stray variation selectors, hidden tag payloads, nonstandard spaces, and mixed-script lookalikes while preserving valid emoji ZWJ sequences, non-Latin script shaping, and subdivision flags.
-- **Any File Support**: Upload or drag-and-drop `.txt`, `.md`, `.docx`, `.pdf`, `.html`, `.rtf`, `.csv`, `.json`, `.xml`, `.yaml`, `.srt`, or source code files, then copy, share, or download the humanized output.
-- **Legible Word-by-Word Typing (< 1 Hour Guaranteed)**: Streams the humanized prose one word at a time at a legible reading cadence (160 / 300 / 600 WPM or custom 1–55 minute target), automatically capped under 55 minutes so any document finishes in less than an hour.
-- **Offline PWA**: Zero external dependencies, dark & light themes, touch-friendly mobile layout, and offline caching via Service Worker.
+---
 
-## Run Locally
+## Live User Screen View
 
-Open `index.html` via any local static server:
+Humanizzer inspects any pasted text or uploaded file, surfaces hidden Unicode and [`WP:AISIGNS`](https://en.wikipedia.org/wiki/Signs_of_AI_writing) tells inline, drops the AI-tell density score, and types the cleaned prose **word by word** at a legible pace guaranteed to finish in **less than 1 hour**:
+
+<p align="center">
+  <img src="assets/app-screen-demo.gif" alt="Animated Humanizzer screen view showing WP:AISIGNS inspector, score reduction, and legible word-by-word typing" width="100%">
+</p>
+
+---
+
+## Before & After: Real Transformations
+
+Every rewrite is deterministic, on-device, and grounded in [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Signs_of_AI_writing):
+
+<p align="center">
+  <img src="assets/before-after-demo.gif" alt="Animated before and after comparison of AI-generated prose humanized by Humanizzer" width="100%">
+</p>
+
+| Category (`WP:AISIGNS`) | Before (Raw AI Output) | After (Humanizzer Output) |
+|---|---|---|
+| **Chatbot Framing (`WP:COLLABCOMM`)** | `Certainly! Here is a comprehensive overview: ... I hope this helps!` | Stripped cleanly to the actual content |
+| **Invisible Unicode & Tags** | `Clean\u200BPaste` + hidden `U+E0061` tag payload + `U+00A0` NBSP | `CleanPaste` (hidden tag decoded in alert & stripped) |
+| **Citation & Link Leaks (`WP:OAICITE`, `WP:UTMSOURCE`)** | `...in the community contentReference[oaicite:0]. https://example.org/?utm_source=chatgpt.com` | `...in the community. https://example.org/` |
+| **Copula Avoidance (`WP:AINOCOPULA`)** | `TerraGrid serves as a pivotal hub and boasts a robust grid.` | `TerraGrid is a key hub and has a strong grid.` |
+| **AI Vocabulary (`WP:AIVOCAB`, `WP:AISYNTAX`)** | `Additionally, it utilizes intricate sensors to delve into data.` | `Also, it uses complex sensors to look into data.` |
+| **Puffery & Legacy (`WP:AILEGACY`, `WP:AIPUFFERY`)** | `Nestled in the heart of Austin, it serves as a testament to progress.` | `Located in Austin, it reflects progress.` |
+| **Superficial `-ing` Tails (`WP:SUPERFICIAL`)** | `...opened in 2022, highlighting its enduring importance and legacy.` | `...opened in 2022.` |
+| **Negative Parallelisms (`WP:AIPARALLEL`)** | `It is not just fast — it is reliable.` | `It is both fast, and reliable.` / `It is both fast and reliable.` |
+| **Didactic & Canned Summaries (`WP:DIDACTIC`, `WP:CONCLUSION`)** | `In conclusion, it is important to note that this fosters growth.` | `This encourages growth.` |
+
+---
+
+## Install & Run Locally — Zero Limits
+
+Humanizzer has **no word limits, no file caps, no API keys, no telemetry, and no subscriptions**. Install it once and run it offline anywhere:
+
+### 1. Mobile & Desktop App (PWA)
+- **Android / Windows / macOS / Linux (Chrome, Edge, Brave)**: Open Humanizzer and click **Install App** in the top bar (or your browser's address-bar install icon) to install it as a standalone offline application.
+- **iPhone & iPad (iOS / iPadOS Safari)**: Tap **Share** → **Add to Home Screen** to install Humanizzer as a full-screen offline app.
+
+### 2. One-Click Local Desktop Window
+Clone or download this repository, then run:
+- **Windows**: Double-click [`start-humanizzer.bat`](start-humanizzer.bat) or run `npm start`
+- **macOS / Linux**: Run `./start-humanizzer.sh` or `npm start`
+
+This starts a local server on `127.0.0.1:8321` and opens Humanizzer in a clean standalone app window.
+
+### 3. Unlimited Local CLI (Any File, Folder, or Pipe)
+Install the command globally (Node.js 22+):
 
 ```bash
-npm run serve   # http://localhost:8321
+npm install -g .
 ```
 
-Run automated tests:
+Use it directly from any terminal with zero limits:
+
+```bash
+# Launch the standalone local app window
+humanizzer
+
+# Humanize a Word document, PDF, Markdown, HTML, RTF, or text file to disk
+humanizzer essay.docx --write
+humanizzer notes.md --tone conversational --write
+humanizzer article.txt --tone encyclopedic --em-dash comma --write
+
+# Pipe clipboard text cleanly
+pbpaste | humanizzer - | pbcopy                 # macOS
+Get-Clipboard | humanizzer - | Set-Clipboard    # Windows PowerShell
+```
+
+---
+
+## Supported Files & Context-Safe Unicode Preservation
+
+### Any File Support (100% Client-Side)
+Drag, drop, or multi-select any number of files on desktop or phone:
+- **Documents**: `.docx` (pure-JS ZIP + `DecompressionStream`), `.pdf` (text-stream extractor), `.rtf`, `.html` / `.htm`
+- **Plain & Structured Text**: `.txt`, `.md`, `.csv`, `.tsv`, `.json`, `.yaml`, `.xml`, `.tex`, `.srt`, `.vtt`, `.log`, and source code files (inline `` `code` `` and fenced ```` ``` ```` blocks are protected from prose rewriting)
+
+### Legitimate Unicode Preserved
+Unlike naive strippers, Humanizzer inspects context before cleaning:
+
+| Preserved Automatically | Why |
+|---|---|
+| `👨‍👩‍👧` (Emoji ZWJ sequences) | Keeps multi-person and profession emoji intact |
+| Persian, Arabic & Indic ZWNJ/ZWJ | Required orthography (`می‌خواهم`), never treated as noise |
+| `🏴󠁧󠁢󠁳󠁣󠁴󠁿` `🏴󠁧󠁢󠁷󠁬󠁳󠁿` `🏴󠁧󠁢󠁥󠁮󠁧󠁿` | Valid Unicode subdivision flags stay intact while rogue tag payloads are decoded & stripped |
+| Variation selectors after `❤` or CJK/Mongolian | Preserves emoji vs. text presentation and standardized variants |
+| `Bonjour !` / `« mot »` & CJK `　` | Respects standard French punctuation spacing and Japanese/CJK typography |
+| `3—4` and line-opening `—` | Leaves numeric ranges and dialogue/list markers untouched |
+
+---
+
+## Word-by-Word Legible Typing (< 1 Hour Guaranteed)
+
+Instead of dumping a wall of text all at once, Humanizzer streams your cleaned prose **word by word** with subtle pauses at commas, sentence endings, and paragraph breaks:
+- **Presets**: `Legible (160 WPM)`, `Brisk (300 WPM)`, `Fast (600 WPM)`, or `Custom Target (1–55 min)`
+- **Guaranteed `< 1 hour` completion**: Even if you upload a massive 120,000+ word book, the scheduler automatically paces typing so every file finishes strictly under 55 minutes (`< 3,600,000 ms`)
+- **Full Transport Controls**: Play, Pause, Resume, Replay, Auto-scroll toggle, or **Finish Instantly** to copy/download immediately
+
+---
+
+## Project Structure
+
+```text
+humanizzer/
+├── index.html                 # Cross-platform responsive PWA shell
+├── styles.css                 # Dark & light themes, mobile-first layout
+├── app.js                     # Multi-file queue, inspector, PWA install & typewriter UI
+├── manifest.webmanifest       # Installable PWA manifest with PNG app icons
+├── sw.js                      # Offline Service Worker cache
+├── bin/humanizzer.mjs         # Standalone app launcher & unlimited local CLI
+├── start-humanizzer.bat       # Windows double-click app launcher
+├── start-humanizzer.sh        # macOS / Linux app launcher
+├── engine/
+│   ├── unicode-cleaner.js     # Context-aware Unicode & paste sanitizer
+│   ├── ai-signs.js            # Wikipedia WP:AISIGNS detector & prose humanizer
+│   ├── file-parser.js         # Pure-JS TXT/MD/DOCX/PDF/HTML/RTF parser
+│   ├── typewriter.js          # Sub-1-hour word-by-word typing scheduler
+│   └── humanizer.js           # Unified inspection & humanization pipeline
+├── assets/                    # App icons & animated README demos
+└── test/humanizzer.test.mjs   # Automated Node test suite
+```
+
+Run tests locally:
 
 ```bash
 npm test
 ```
 
+---
+
 ## Sole Contributor
 
-**Motius** — sole creator and only contributor.
+**Motius** (`motius`) — sole creator and only contributor.
 
 ## Support
 
-If Humanizzer saved you time, you can treat Motius to a cold soda:
+Humanizzer is free, open source (MIT), ad-free, and runs locally without limits. If it helped clean your writing or files, treat Motius to a cold soda:
 
-**[Buy Me Soda](https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13)**
+<p align="center">
+  <a href="https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13">
+    <img src="https://img.shields.io/badge/Buy%20Me%20Soda-Support%20Motius-ff7a59?style=for-the-badge" alt="Buy Me Soda for Motius">
+  </a>
+</p>
+
+**[https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13](https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13)**

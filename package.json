@@ -1,11 +1,25 @@
 {
   "name": "humanizzer",
-  "version": "1.0.0",
-  "description": "Cross-browser AI text humanizer and file cleaner built on Wikipedia's Signs of AI Writing guide, with word-by-word legible typing under 1 hour.",
+  "version": "1.1.0",
+  "description": "Installable local AI text humanizer and file cleaner built on Wikipedia's Signs of AI Writing guide, with word-by-word legible typing under 1 hour and zero usage limits.",
   "type": "module",
+  "bin": {
+    "humanizzer": "./bin/humanizzer.mjs"
+  },
+  "files": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "manifest.webmanifest",
+    "sw.js",
+    "assets/",
+    "bin/",
+    "engine/"
+  ],
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "serve": "python -m http.server 8321"
+    "start": "node bin/humanizzer.mjs --app",
+    "serve": "node bin/humanizzer.mjs --serve",
+    "test": "node --test test/*.test.mjs"
   },
   "author": "Motius",
   "license": "MIT",

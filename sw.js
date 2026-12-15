@@ -1,10 +1,14 @@
-const CACHE = "humanizzer-v1.0.0";
+const CACHE = "humanizzer-v1.1.0";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./manifest.webmanifest",
+  "./assets/icon-192.png",
+  "./assets/icon-512.png",
+  "./assets/apple-touch-icon.png",
+  "./assets/favicon-32.png",
   "./engine/unicode-cleaner.js",
   "./engine/ai-signs.js",
   "./engine/file-parser.js",

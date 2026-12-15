@@ -156,17 +156,48 @@ test("Full pipeline produces clean humanized output", () => {
   assert.ok(!out.humanizedText.includes("pivotal"));
 });
 
-test("UI & metadata showcase Buy Me Soda and Motius as sole contributor", () => {
+import { execFileSync } from "node:child_process";
+
+test("Local CLI processes stdin and files without limits and exposes --help", () => {
+  const help = execFileSync("node", ["bin/humanizzer.mjs", "--help"], { encoding: "utf8" });
+  assert.ok(help.includes("Humanizzer"));
+  assert.ok(help.includes("--app"));
+
+  const piped = execFileSync("node", ["bin/humanizzer.mjs", "-"], {
+    input: "Certainly! This\u200B serves as a pivotal tool. I hope this helps!",
+    encoding: "utf8"
+  });
+  assert.ok(!piped.includes("\u200B"));
+  assert.ok(!piped.includes("Certainly!"));
+  assert.ok(!piped.includes("pivotal"));
+});
+
+test("PWA assets, icons, and animated README demos exist and UI showcases Buy Me Soda & Motius", () => {
   const root = path.resolve(process.cwd());
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.webmanifest"), "utf8"));
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
 
   const sodaUrl = "https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13";
   assert.ok(html.includes(sodaUrl), "HTML includes Buy Me Soda link");
   assert.ok(readme.includes(sodaUrl), "README includes Buy Me Soda link");
+  assert.ok(readme.includes("assets/app-screen-demo.gif"), "README embeds animated screen demo");
+  assert.ok(readme.includes("assets/before-after-demo.gif"), "README embeds animated before/after demo");
   assert.equal(pkg.funding.url, sodaUrl);
   assert.equal(pkg.author, "Motius");
+  assert.equal(manifest.display, "standalone");
+
+  for (const asset of [
+    "assets/icon-192.png",
+    "assets/icon-512.png",
+    "assets/apple-touch-icon.png",
+    "assets/favicon-32.png",
+    "assets/app-screen-demo.gif",
+    "assets/before-after-demo.gif"
+  ]) {
+    assert.ok(fs.existsSync(path.join(root, asset)), `Missing asset: ${asset}`);
+  }
 
   assert.ok(!/ko-fi|lunartide|jaydenyoon/i.test(html), "No other contributors in HTML");
   assert.ok(!/ko-fi|lunartide|jaydenyoon/i.test(readme), "No other contributors in README");

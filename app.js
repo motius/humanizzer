@@ -14,6 +14,10 @@ const el = {
   dropZone: $("dropZone"),
   fileInput: $("fileInput"),
   fileBadge: $("fileBadge"),
+  fileQueue: $("fileQueue"),
+  installAppBtn: $("installAppBtn"),
+  installCardBtn: $("installCardBtn"),
+  installHint: $("installHint"),
   pasteBtn: $("pasteBtn"),
   sampleBtn: $("sampleBtn"),
   clearBtn: $("clearBtn"),
@@ -52,6 +56,10 @@ const el = {
 let loadedFilename = "";
 let lastHumanizedText = "";
 let statusTimer = 0;
+let batchFiles = [];
+let activeBatchIndex = -1;
+let showAllMarks = false;
+let deferredInstallPrompt = null;
 
 const SHORT_UNICODE = {
   0x200B: "ZWSP", 0x200C: "ZWNJ", 0x200D: "ZWJ", 0x2060: "WJ",
@@ -166,14 +174,15 @@ function renderCombinedInspector(rawText) {
   const uAnalysis = analyzeUnicode(rawText);
   const aiAnalysis = analyzeAISigns(rawText);
 
-  const uMarks = uAnalysis.findings.slice(0, 6000).map((f) => ({
+  const MARK_CAP = showAllMarks ? Infinity : 8000;
+  const uMarks = uAnalysis.findings.slice(0, MARK_CAP).map((f) => ({
     kind: "unicode",
     index: f.index,
     length: f.length,
     data: f
   }));
 
-  const aiMarks = aiAnalysis.findings.slice(0, 2000).map((f) => ({
+  const aiMarks = aiAnalysis.findings.slice(0, MARK_CAP).map((f) => ({
     kind: "ai",
     index: f.index,
     length: f.length,
@@ -219,7 +228,18 @@ function renderCombinedInspector(rawText) {
     cursor = m.index + m.length;
   }
   html += esc(rawText.slice(cursor));
+  const totalFound = uAnalysis.findings.length + aiAnalysis.findings.length;
+  if (!showAllMarks && (uAnalysis.findings.length > MARK_CAP || aiAnalysis.findings.length > MARK_CAP)) {
+    html += `<div style="margin-top:12px"><button id="showAllMarksBtn" class="btn btn-ghost" type="button">Render all ${totalFound.toLocaleString()} inspector marks</button></div>`;
+  }
   el.inspectorView.innerHTML = html || '<span style="color:var(--ink-mute)">Nothing to inspect.</span>';
+  const showAllBtn = document.getElementById("showAllMarksBtn");
+  if (showAllBtn) {
+    showAllBtn.addEventListener("click", () => {
+      showAllMarks = true;
+      renderCombinedInspector(rawText);
+    });
+  }
 }
 
 function syncTypingUi(rendered, snap) {
@@ -302,26 +322,62 @@ function runHumanize({ instant = false } = {}) {
   el.resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// File loading (any file)
-async function handleFile(file) {
-  if (!file) return;
+function renderFileQueue() {
+  if (batchFiles.length <= 1) {
+    el.fileQueue.hidden = true;
+    el.fileQueue.innerHTML = "";
+    return;
+  }
+  el.fileQueue.hidden = false;
+  el.fileQueue.innerHTML = batchFiles
+    .map((item, idx) =>
+      `<button type="button" class="queue-pill${idx === activeBatchIndex ? " is-active" : ""}" data-idx="${idx}">${esc(item.name)}</button>`
+    )
+    .join("");
+  for (const btn of el.fileQueue.querySelectorAll(".queue-pill")) {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.idx);
+      selectBatchFile(idx);
+    });
+  }
+}
+
+function selectBatchFile(idx) {
+  const item = batchFiles[idx];
+  if (!item) return;
+  activeBatchIndex = idx;
+  loadedFilename = item.name;
+  showAllMarks = false;
+  el.fileBadge.textContent = `${item.name} (${item.formatLabel})`;
+  el.fileBadge.hidden = false;
+  el.inputText.value = item.text;
+  updateInputMeta();
+  renderFileQueue();
+  runHumanize();
+}
+
+// File loading (any number of files, unlimited size)
+async function handleFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
   try {
-    setStatus(`Reading "${file.name}"...`);
-    const parsed = await parseAnyFile(file);
-    loadedFilename = parsed.name;
-    el.fileBadge.textContent = `${parsed.name} (${parsed.formatLabel})`;
-    el.fileBadge.hidden = false;
-    el.inputText.value = parsed.text;
-    updateInputMeta();
-    runHumanize();
+    setStatus(`Reading ${files.length} file${files.length > 1 ? "s" : ""}...`);
+    const parsedAll = [];
+    for (const f of files) {
+      parsedAll.push(await parseAnyFile(f));
+    }
+    batchFiles = parsedAll;
+    selectBatchFile(0);
+    if (files.length > 1) {
+      setStatus(`Loaded ${files.length} files locally with zero limits. Switch tabs above to inspect or download each.`);
+    }
   } catch (err) {
     setStatus(err?.message || "Could not read that file.", true);
   }
 }
 
 el.fileInput.addEventListener("change", (e) => {
-  const file = e.target.files?.[0];
-  if (file) handleFile(file);
+  if (e.target.files?.length) handleFiles(e.target.files);
   el.fileInput.value = "";
 });
 
@@ -340,8 +396,7 @@ el.fileInput.addEventListener("change", (e) => {
 });
 
 el.dropZone.addEventListener("drop", (e) => {
-  const file = e.dataTransfer?.files?.[0];
-  if (file) handleFile(file);
+  if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files);
 });
 
 // Clipboard Paste (cross-browser & mobile friendly)
@@ -387,6 +442,10 @@ el.clearBtn.addEventListener("click", () => {
   el.inputText.value = "";
   loadedFilename = "";
   lastHumanizedText = "";
+  batchFiles = [];
+  activeBatchIndex = -1;
+  showAllMarks = false;
+  renderFileQueue();
   el.fileBadge.hidden = true;
   el.resultsSection.hidden = true;
   updateInputMeta();
@@ -486,6 +545,59 @@ el.themeToggle.addEventListener("click", () => {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "light" ? "#f5f4ef" : "#0d0f12");
   try { localStorage.setItem("humanizzer-theme", next); } catch {}
 });
+
+// Install App (PWA beforeinstallprompt + iOS + local launcher fallback)
+const isStandalone = () =>
+  matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+function syncInstallButtons() {
+  if (isStandalone()) {
+    el.installAppBtn.textContent = "App Installed";
+    el.installCardBtn.textContent = "Running as App";
+    el.installAppBtn.disabled = true;
+    el.installCardBtn.disabled = true;
+  }
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  el.installAppBtn.hidden = false;
+  el.installCardBtn.textContent = "Install App Now";
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  syncInstallButtons();
+  setStatus("Humanizzer installed! Launch it anytime from your home screen or desktop.");
+});
+
+async function triggerInstall() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    if (choice?.outcome === "accepted") {
+      setStatus("Installing Humanizzer locally...");
+    }
+    deferredInstallPrompt = null;
+    return;
+  }
+
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  el.installHint.hidden = false;
+  if (isIos) {
+    el.installHint.innerHTML =
+      "<strong>iPhone / iPad:</strong> Tap the Safari <strong>Share</strong> button, then tap <strong>Add to Home Screen</strong> to install Humanizzer with offline support.";
+  } else {
+    el.installHint.innerHTML =
+      "<strong>Install locally:</strong> Click your browser's <strong>Install app</strong> icon in the address bar (on HTTPS or <code>localhost</code>), or run <code>npm start</code> / <code>start-humanizzer.bat</code> to open Humanizzer in its own standalone window.";
+  }
+  el.installHint.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+el.installAppBtn.addEventListener("click", triggerInstall);
+el.installCardBtn.addEventListener("click", triggerInstall);
+syncInstallButtons();
 
 // Register offline Service Worker
 if ("serviceWorker" in navigator) {
