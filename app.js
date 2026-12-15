@@ -548,62 +548,59 @@ el.themeToggle.addEventListener("click", () => {
   try { localStorage.setItem("humanizzer-theme", next); } catch {}
 });
 
-// ===== OS picker: easy install buttons per platform =====
-const RELEASES_URL = "https://github.com/motius/humanizzer/releases/latest";
+// ===== OS picker: one-click auto-installer per platform =====
+const RAW_BASE = "https://raw.githubusercontent.com/motius/humanizzer/main/installers";
 const WEB_APP_URL = "https://motius.github.io/humanizzer/";
 
 const OS_INSTALL = {
   windows: {
     label: "Windows",
     buttons: [
-      { text: "Download .exe installer", href: RELEASES_URL, kind: "primary" },
-      { text: "Download portable .zip", href: RELEASES_URL, kind: "secondary" },
+      { text: "Run auto-installer (.bat)", href: `${RAW_BASE}/install-windows.bat`, kind: "primary" },
       { text: "Open Web App (PWA)", href: WEB_APP_URL, kind: "ghost" }
     ],
     steps: [
-      "Run the <code>.exe</code> installer — it adds Desktop &amp; Start Menu shortcuts.",
-      "Or unzip the portable <code>.zip</code> and double-click <code>start-humanizzer.bat</code>.",
-      "No admin rights needed for the portable build. 100% offline after install."
+      "Click <strong>Run auto-installer</strong> — your browser downloads <code>install-windows.bat</code>.",
+      "Double-click the downloaded <code>.bat</code> file. It downloads Humanizzer, extracts it, and creates Desktop + Start Menu shortcuts automatically.",
+      "Requires <strong>Node.js 22+</strong> (free from <a href=\"https://nodejs.org\" target=\"_blank\" rel=\"noopener\">nodejs.org</a>). 100% offline after install."
     ],
-    cli: "npm install -g humanizzer"
+    cli: "powershell -c \"irm https://raw.githubusercontent.com/motius/humanizzer/main/installers/install-windows.bat | iex\""
   },
   macos: {
     label: "macOS",
     buttons: [
-      { text: "Download .dmg", href: RELEASES_URL, kind: "primary" },
-      { text: "Download .tar.gz", href: RELEASES_URL, kind: "secondary" },
+      { text: "Run auto-installer (.sh)", href: `${RAW_BASE}/install-macos.sh`, kind: "primary" },
       { text: "Open Web App (PWA)", href: WEB_APP_URL, kind: "ghost" }
     ],
     steps: [
-      "Open the <code>.dmg</code> and drag <strong>Humanizzer.app</strong> to <strong>Applications</strong>.",
-      "First launch: right-click &rarr; <strong>Open</strong> to approve the Gatekeeper prompt.",
-      "Apple Silicon &amp; Intel both supported. Offline after first run."
+      "Click <strong>Run auto-installer</strong> to download <code>install-macos.sh</code>, then run: <code>bash install-macos.sh</code>",
+      "Or paste this one-liner into Terminal: <code>curl -sL https://raw.githubusercontent.com/motius/humanizzer/main/installers/install-macos.sh | bash</code>",
+      "Creates a <strong>Humanizzer.app</strong> bundle in ~/Applications and a <code>humanizzer</code> command. Requires Node.js 22+."
     ],
-    cli: "npm install -g humanizzer"
+    cli: "curl -sL https://raw.githubusercontent.com/motius/humanizzer/main/installers/install-macos.sh | bash"
   },
   linux: {
     label: "Linux",
     buttons: [
-      { text: "Download .deb", href: RELEASES_URL, kind: "primary" },
-      { text: "Download .tar.gz", href: RELEASES_URL, kind: "secondary" },
+      { text: "Run auto-installer (.sh)", href: `${RAW_BASE}/install-linux.sh`, kind: "primary" },
       { text: "Open Web App (PWA)", href: WEB_APP_URL, kind: "ghost" }
     ],
     steps: [
-      "Ubuntu/Debian: <code>sudo apt install ./humanizzer_all.deb</code>",
-      "Or extract the <code>.tar.gz</code> and run <code>./install.sh</code>.",
-      "Works on most distros with a modern Chromium browser."
+      "Click <strong>Run auto-installer</strong> to download <code>install-linux.sh</code>, then run: <code>bash install-linux.sh</code>",
+      "Or paste this one-liner into your terminal: <code>curl -sL https://raw.githubusercontent.com/motius/humanizzer/main/installers/install-linux.sh | bash</code>",
+      "Creates a <strong>.desktop entry</strong> (app menu) and a <code>humanizzer</code> command. Requires Node.js 22+."
     ],
-    cli: "npm install -g humanizzer"
+    cli: "curl -sL https://raw.githubusercontent.com/motius/humanizzer/main/installers/install-linux.sh | bash"
   },
   android: {
     label: "Android",
     buttons: [
-      { text: "Download .apk", href: RELEASES_URL, kind: "primary" },
-      { text: "Open Web App (PWA)", href: WEB_APP_URL, kind: "secondary" }
+      { text: "Install PWA (Chrome)", href: WEB_APP_URL, kind: "primary" },
+      { text: "View releases", href: "https://github.com/motius/humanizzer/releases/latest", kind: "secondary" }
     ],
     steps: [
-      "Open the <code>.apk</code> — allow &ldquo;Install from unknown sources&rdquo; if prompted.",
-      "Or open the Web App in Chrome and tap <strong>Install App</strong> for the PWA.",
+      "Open the Web App in <strong>Chrome</strong> and tap <strong>Install App</strong> in the address bar.",
+      "Humanizzer installs as a full-screen offline app on your home screen — no Play Store needed.",
       "100% offline after install. No Google account required."
     ],
     cli: null
