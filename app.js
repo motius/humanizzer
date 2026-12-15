@@ -1,8 +1,9 @@
-import { runHumanizerPipeline, UNICODE_CATEGORIES, AI_SIGN_CATEGORIES } from "./engine/humanizer.js";
+import { runHumanizerPipeline, UNICODE_CATEGORIES, AI_SIGN_CATEGORIES, buildAuditTrail, auditToMarkdown, diffText, diffToHtml, diffToUnified, buildDocx } from "./engine/humanizer.js";
 import { analyzeUnicode } from "./engine/unicode-cleaner.js";
 import { analyzeAISigns } from "./engine/ai-signs.js";
 import { parseAnyFile, buildDownloadFilename } from "./engine/file-parser.js";
 import { TypewriterController, formatDuration } from "./engine/typewriter.js";
+import { fleschLabel } from "./engine/readability.js";
 
 export const CREATOR_NAME = "Motius";
 export const BUY_ME_SODA_URL = "https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13";
@@ -50,11 +51,22 @@ const el = {
   typedOutput: $("typedOutput"),
   typedText: $("typedText"),
   typingCaret: $("typingCaret"),
-  themeToggle: $("theme-toggle")
+  themeToggle: $("theme-toggle"),
+  metricsBox: $("metricsBox"),
+  likenessBefore: $("likenessBefore"),
+  likenessAfter: $("likenessAfter"),
+  likenessBar: $("likenessBar"),
+  readabilityBox: $("readabilityBox"),
+  outputViewToggle: $("outputViewToggle"),
+  auditDownloadBtn: $("auditDownloadBtn"),
+  diffDownloadBtn: $("diffDownloadBtn"),
+  downloadFormatSelect: $("downloadFormatSelect")
 };
 
 let loadedFilename = "";
 let lastHumanizedText = "";
+let lastPipelineResult = null;
+let lastRawInput = "";
 let statusTimer = 0;
 let batchFiles = [];
 let activeBatchIndex = -1;
@@ -167,48 +179,25 @@ function shortUnicodeLabel(f) {
   return f.code;
 }
 
-/**
- * Render both Unicode anomalies and WP:AISIGNS prose markers cleanly on the raw input.
- */
 function renderCombinedInspector(rawText) {
   const uAnalysis = analyzeUnicode(rawText);
   const aiAnalysis = analyzeAISigns(rawText);
-
   const MARK_CAP = showAllMarks ? Infinity : 8000;
-  const uMarks = uAnalysis.findings.slice(0, MARK_CAP).map((f) => ({
-    kind: "unicode",
-    index: f.index,
-    length: f.length,
-    data: f
-  }));
-
-  const aiMarks = aiAnalysis.findings.slice(0, MARK_CAP).map((f) => ({
-    kind: "ai",
-    index: f.index,
-    length: f.length,
-    data: f
-  }));
-
-  // Merge non-overlapping marks (Unicode marks take precedence inside overlapping spans)
+  const uMarks = uAnalysis.findings.slice(0, MARK_CAP).map((f) => ({ kind: "unicode", index: f.index, length: f.length, data: f }));
+  const aiMarks = aiAnalysis.findings.slice(0, MARK_CAP).map((f) => ({ kind: "ai", index: f.index, length: f.length, data: f }));
   const merged = [];
   for (const um of uMarks) merged.push(um);
   for (const am of aiMarks) {
     const amEnd = am.index + am.length;
-    const collides = uMarks.some((um) => {
-      const umEnd = um.index + um.length;
-      return am.index < umEnd && amEnd > um.index;
-    });
+    const collides = uMarks.some((um) => { const umEnd = um.index + um.length; return am.index < umEnd && amEnd > um.index; });
     if (!collides) merged.push(am);
   }
-
   merged.sort((a, b) => a.index - b.index);
-
   let html = "";
   let cursor = 0;
   for (const m of merged) {
     if (m.index < cursor) continue;
     html += esc(rawText.slice(cursor, m.index));
-
     if (m.kind === "unicode") {
       const f = m.data;
       const color = UNICODE_CATEGORIES[f.category]?.color || "amber";
@@ -224,7 +213,6 @@ function renderCombinedInspector(rawText) {
       const tip = esc(`[${f.ref}] ${f.note}`);
       html += `<span class="hl ${color}" title="${tip}" aria-label="${tip}" tabindex="0">${esc(rawText.slice(m.index, m.index + m.length))}</span>`;
     }
-
     cursor = m.index + m.length;
   }
   html += esc(rawText.slice(cursor));
@@ -235,110 +223,143 @@ function renderCombinedInspector(rawText) {
   el.inspectorView.innerHTML = html || '<span style="color:var(--ink-mute)">Nothing to inspect.</span>';
   const showAllBtn = document.getElementById("showAllMarksBtn");
   if (showAllBtn) {
-    showAllBtn.addEventListener("click", () => {
-      showAllMarks = true;
-      renderCombinedInspector(rawText);
-    });
+    showAllBtn.addEventListener("click", () => { showAllMarks = true; renderCombinedInspector(rawText); });
   }
 }
 
 function syncTypingUi(rendered, snap) {
   el.typedText.textContent = rendered;
-
   const isTyping = snap.state === "typing";
-  const isPaused = snap.state === "paused";
-  const isDone = snap.state === "done";
-
   el.typingCaret.classList.toggle("is-hidden", !isTyping);
   el.pauseResumeBtn.textContent = isTyping ? "Pause" : "Resume";
-  el.pauseResumeBtn.disabled = isDone || snap.totalWords === 0;
-  el.skipBtn.disabled = isDone || snap.totalWords === 0;
-
+  el.pauseResumeBtn.disabled = snap.state === "done" || snap.totalWords === 0;
+  el.skipBtn.disabled = snap.state === "done" || snap.totalWords === 0;
   const capNote = snap.autoCapped ? " · Auto-capped < 1 hr" : "";
-  el.typingProgressText.textContent =
-    `Words: ${snap.wordsTyped.toLocaleString()} / ${snap.totalWords.toLocaleString()} (${snap.percent}%) · ~${snap.effectiveWpm} WPM${capNote}`;
-  el.typingEtaText.textContent = isDone
-    ? `Completed in ${formatDuration(snap.elapsedMs)}`
-    : `Remaining: ${formatDuration(snap.remainingMs)}`;
+  el.typingProgressText.textContent = `Words: ${snap.wordsTyped.toLocaleString()} / ${snap.totalWords.toLocaleString()} (${snap.percent}%) · ~${snap.effectiveWpm} WPM${capNote}`;
+  el.typingEtaText.textContent = snap.state === "done" ? `Completed in ${formatDuration(snap.elapsedMs)}` : `Remaining: ${formatDuration(snap.remainingMs)}`;
   el.typingProgressBar.style.width = `${snap.percent}%`;
-
-  if (el.autoScrollCheck.checked && isTyping) {
-    el.typedOutput.scrollTop = el.typedOutput.scrollHeight;
-  }
+  if (el.autoScrollCheck.checked && isTyping) { el.typedOutput.scrollTop = el.typedOutput.scrollHeight; }
 }
 
 const typewriter = new TypewriterController({
   onUpdate: syncTypingUi,
-  onComplete: (finalText, snap) => {
-    syncTypingUi(finalText, snap);
-    setStatus(`Done! Typed ${snap.totalWords.toLocaleString()} words in ${formatDuration(snap.elapsedMs)}.`);
-  }
+  onComplete: (finalText, snap) => { syncTypingUi(finalText, snap); setStatus(`Done! Typed ${snap.totalWords.toLocaleString()} words in ${formatDuration(snap.elapsedMs)}.`); }
 });
+
+function renderMetrics(result) {
+  if (!el.metricsBox) return;
+  const lb = result.humanLikenessBefore;
+  const la = result.humanLikenessAfter;
+  if (el.likenessBefore) el.likenessBefore.textContent = `${lb.score}/100`;
+  if (el.likenessAfter) el.likenessAfter.textContent = `${la.score}/100 (${la.band})`;
+  if (el.likenessBar) {
+    const delta = la.score - lb.score;
+    el.likenessBar.style.width = `${Math.max(0, Math.min(100, la.score))}%`;
+    el.likenessBar.dataset.delta = delta >= 0 ? `+${delta}` : String(delta);
+  }
+  if (el.readabilityBox) {
+    const rb = result.readabilityBefore;
+    const ra = result.readabilityAfter;
+    el.readabilityBox.innerHTML = [
+      metricRow("Flesch Reading Ease", rb.fleschReadingEase, ra.fleschReadingEase, fleschLabel(ra.fleschReadingEase)),
+      metricRow("Flesch-Kincaid Grade", rb.fleschKincaidGrade, ra.fleschKincaidGrade),
+      metricRow("Gunning Fog", rb.gunningFog, ra.gunningFog),
+      metricRow("Burstiness", rb.burstiness, ra.burstiness, "sentence-length variation"),
+      metricRow("Type-token ratio", rb.typeTokenRatio, ra.typeTokenRatio, "lexical diversity"),
+      metricRow("Avg words/sentence", rb.avgWordsPerSentence, ra.avgWordsPerSentence)
+    ].join("");
+  }
+  el.metricsBox.hidden = false;
+}
+
+function metricRow(label, before, after, sub) {
+  const delta = Number(after) - Number(before);
+  const arrow = delta > 0 ? "▲" : delta < 0 ? "▼" : "·";
+  const cls = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+  return `<div class="metric-row"><span class="metric-label">${esc(label)}${sub ? ` <em>${esc(sub)}</em>` : ""}</span>` +
+    `<span class="metric-values"><span class="metric-before">${before}</span> → ` +
+    `<span class="metric-after">${after}</span> <span class="metric-delta ${cls}">${arrow}</span></span></div>`;
+}
+
+function renderDiffView(before, after) {
+  if (!el.typedText) return;
+  const segs = diffText(before, after);
+  el.typedText.innerHTML = diffToHtml(segs) || esc(after);
+  if (el.typingCaret) el.typingCaret.classList.add("is-hidden");
+}
+
+function renderAuditView(result) {
+  if (!el.typedText) return;
+  const trail = buildAuditTrail(result);
+  if (!trail.length) { el.typedText.textContent = "No auditable changes were applied."; return; }
+  const rows = trail.slice(0, 1000).map((e) => {
+    const before = esc(String(e.before).slice(0, 60)) || "—";
+    const after = esc(String(e.after).slice(0, 60)) || "(removed)";
+    return `<tr><td>L${e.line}</td><td>${esc(e.ref)}</td><td>${esc(e.label)}</td><td>${before}</td><td>${after}</td></tr>`;
+  });
+  const more = trail.length > 1000 ? `<p class="audit-more">…and ${trail.length - 1000} more (download the full audit).</p>` : "";
+  el.typedText.innerHTML = `<div class="audit-table-wrap"><table class="audit-table"><thead><tr><th>Line</th><th>Reference</th><th>Category</th><th>Before</th><th>After</th></tr></thead><tbody>${rows.join("")}</tbody></table>${more}</div>`;
+  if (el.typingCaret) el.typingCaret.classList.add("is-hidden");
+}
+
+function setOutputView(view, result, before, after) {
+  if (!el.typedText) return;
+  if (view === "diff") renderDiffView(before, after);
+  else if (view === "audit") renderAuditView(result);
+  else { el.typedText.textContent = after; if (el.typingCaret) el.typingCaret.classList.remove("is-hidden"); }
+}
+
+function downloadText(filename, text, mime = "text/plain;charset=utf-8") {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadBytes(filename, bytes, mime) {
+  const blob = new Blob([bytes], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 function runHumanize({ instant = false } = {}) {
   const raw = el.inputText.value;
-  if (!raw.trim()) {
-    setStatus("Paste text or upload a file first.", true);
-    return;
-  }
-
+  if (!raw.trim()) { setStatus("Paste text or upload a file first.", true); return; }
   const opts = getOptions();
   const result = runHumanizerPipeline(raw, opts);
   lastHumanizedText = result.humanizedText;
-
+  lastPipelineResult = result;
+  lastRawInput = raw;
   el.resultsSection.hidden = false;
   el.scoreBefore.textContent = String(result.aiSignsBefore.score);
   el.scoreAfter.textContent = String(result.aiSignsAfter.score);
-  const reductionPct = result.aiSignsBefore.score > 0
-    ? Math.max(8, Math.round(((result.aiSignsBefore.score - result.aiSignsAfter.score) / result.aiSignsBefore.score) * 100))
-    : 100;
+  const reductionPct = result.aiSignsBefore.score > 0 ? Math.max(8, Math.round(((result.aiSignsBefore.score - result.aiSignsAfter.score) / result.aiSignsBefore.score) * 100)) : 100;
   el.scoreBar.style.width = `${reductionPct}%`;
-
-  renderStatsChips(
-    result.unicodeAnalysis,
-    result.unicodeStats,
-    result.aiSignsBefore,
-    result.proseChanges
-  );
-
+  renderStatsChips(result.unicodeAnalysis, result.unicodeStats, result.aiSignsBefore, result.proseChanges);
   const notices = [];
   if (result.unicodeAnalysis.hiddenMessages.length) {
-    notices.push(
-      `<div class="alert" role="alert"><strong>Hidden Unicode tag payload decoded:</strong> <code>${esc(result.unicodeAnalysis.hiddenMessages.join(" · "))}</code> — stripped from output.</div>`
-    );
+    notices.push(`<div class="alert" role="alert"><strong>Hidden Unicode tag payload decoded:</strong> <code>${esc(result.unicodeAnalysis.hiddenMessages.join(" · "))}</code> — stripped from output.</div>`);
   }
   el.alertsBox.innerHTML = notices.join("");
-
   renderCombinedInspector(raw);
-
-  if (instant) {
-    typewriter.load(lastHumanizedText, opts.typing);
-    typewriter.skipToEnd();
-  } else {
-    typewriter.start(lastHumanizedText, opts.typing);
-    setStatus("Humanized! Typing words one by one...");
-  }
-
+  renderMetrics(result);
+  if (el.outputViewToggle) el.outputViewToggle.value = "typed";
+  if (instant) { typewriter.load(lastHumanizedText, opts.typing); typewriter.skipToEnd(); }
+  else { typewriter.start(lastHumanizedText, opts.typing); setStatus("Humanized! Typing words one by one..."); }
   el.resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function renderFileQueue() {
-  if (batchFiles.length <= 1) {
-    el.fileQueue.hidden = true;
-    el.fileQueue.innerHTML = "";
-    return;
-  }
+  if (batchFiles.length <= 1) { el.fileQueue.hidden = true; el.fileQueue.innerHTML = ""; return; }
   el.fileQueue.hidden = false;
-  el.fileQueue.innerHTML = batchFiles
-    .map((item, idx) =>
-      `<button type="button" class="queue-pill${idx === activeBatchIndex ? " is-active" : ""}" data-idx="${idx}">${esc(item.name)}</button>`
-    )
-    .join("");
+  el.fileQueue.innerHTML = batchFiles.map((item, idx) => `<button type="button" class="queue-pill${idx === activeBatchIndex ? " is-active" : ""}" data-idx="${idx}">${esc(item.name)}</button>`).join("");
   for (const btn of el.fileQueue.querySelectorAll(".queue-pill")) {
-    btn.addEventListener("click", () => {
-      const idx = Number(btn.dataset.idx);
-      selectBatchFile(idx);
-    });
+    btn.addEventListener("click", () => { const idx = Number(btn.dataset.idx); selectBatchFile(idx); });
   }
 }
 
@@ -356,61 +377,28 @@ function selectBatchFile(idx) {
   runHumanize();
 }
 
-// File loading (any number of files, unlimited size)
 async function handleFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
   try {
     setStatus(`Reading ${files.length} file${files.length > 1 ? "s" : ""}...`);
     const parsedAll = [];
-    for (const f of files) {
-      parsedAll.push(await parseAnyFile(f));
-    }
+    for (const f of files) { parsedAll.push(await parseAnyFile(f)); }
     batchFiles = parsedAll;
     selectBatchFile(0);
-    if (files.length > 1) {
-      setStatus(`Loaded ${files.length} files locally with zero limits. Switch tabs above to inspect or download each.`);
-    }
-  } catch (err) {
-    setStatus(err?.message || "Could not read that file.", true);
-  }
+    if (files.length > 1) { setStatus(`Loaded ${files.length} files locally with zero limits. Switch tabs above to inspect or download each.`); }
+  } catch (err) { setStatus(err?.message || "Could not read that file.", true); }
 }
 
-el.fileInput.addEventListener("change", (e) => {
-  if (e.target.files?.length) handleFiles(e.target.files);
-  el.fileInput.value = "";
-});
+el.fileInput.addEventListener("change", (e) => { if (e.target.files?.length) handleFiles(e.target.files); el.fileInput.value = ""; });
+["dragenter", "dragover"].forEach((evt) => { el.dropZone.addEventListener(evt, (e) => { e.preventDefault(); el.dropZone.classList.add("is-dragover"); }); });
+["dragleave", "drop"].forEach((evt) => { el.dropZone.addEventListener(evt, (e) => { e.preventDefault(); el.dropZone.classList.remove("is-dragover"); }); });
+el.dropZone.addEventListener("drop", (e) => { if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files); });
 
-["dragenter", "dragover"].forEach((evt) => {
-  el.dropZone.addEventListener(evt, (e) => {
-    e.preventDefault();
-    el.dropZone.classList.add("is-dragover");
-  });
-});
-
-["dragleave", "drop"].forEach((evt) => {
-  el.dropZone.addEventListener(evt, (e) => {
-    e.preventDefault();
-    el.dropZone.classList.remove("is-dragover");
-  });
-});
-
-el.dropZone.addEventListener("drop", (e) => {
-  if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files);
-});
-
-// Clipboard Paste (cross-browser & mobile friendly)
 el.pasteBtn.addEventListener("click", async () => {
   try {
     const text = await navigator.clipboard.readText();
-    if (text) {
-      loadedFilename = "";
-      el.fileBadge.hidden = true;
-      el.inputText.value = text;
-      updateInputMeta();
-      setStatus("Clipboard pasted. Tap Humanize to begin.");
-      return;
-    }
+    if (text) { loadedFilename = ""; el.fileBadge.hidden = true; el.inputText.value = text; updateInputMeta(); setStatus("Clipboard pasted. Tap Humanize to begin."); return; }
     setStatus("Clipboard is empty.");
   } catch {
     el.inputText.focus();
@@ -419,7 +407,6 @@ el.pasteBtn.addEventListener("click", async () => {
   }
 });
 
-// Sample AI text demonstrating WP:AISIGNS + invisible Unicode
 el.sampleBtn.addEventListener("click", () => {
   const hiddenTag = [..."hidden prompt injection"].map((c) => String.fromCodePoint(0xE0000 + c.codePointAt(0))).join("");
   el.inputText.value =
@@ -439,40 +426,24 @@ el.sampleBtn.addEventListener("click", () => {
 
 el.clearBtn.addEventListener("click", () => {
   typewriter.stop();
-  el.inputText.value = "";
-  loadedFilename = "";
-  lastHumanizedText = "";
-  batchFiles = [];
-  activeBatchIndex = -1;
-  showAllMarks = false;
-  renderFileQueue();
-  el.fileBadge.hidden = true;
-  el.resultsSection.hidden = true;
-  updateInputMeta();
-  setStatus("Cleared.");
-  el.inputText.focus();
+  el.inputText.value = ""; loadedFilename = ""; lastHumanizedText = ""; batchFiles = []; activeBatchIndex = -1; showAllMarks = false;
+  renderFileQueue(); el.fileBadge.hidden = true; el.resultsSection.hidden = true; updateInputMeta(); setStatus("Cleared."); el.inputText.focus();
 });
 
 el.inputText.addEventListener("input", updateInputMeta);
 el.humanizeBtn.addEventListener("click", () => runHumanize());
 
-// Speed controls
 el.speedSelect.addEventListener("change", () => {
   const isTimed = el.speedSelect.value === "timed";
   el.customMinutesBox.hidden = !isTimed;
-  if (lastHumanizedText) {
-    typewriter.updateSpeed(getOptions().typing);
-  }
+  if (lastHumanizedText) { typewriter.updateSpeed(getOptions().typing); }
 });
 
 el.customMinutes.addEventListener("input", () => {
   el.customMinutesLabel.textContent = `${el.customMinutes.value} min`;
-  if (lastHumanizedText && el.speedSelect.value === "timed") {
-    typewriter.updateSpeed(getOptions().typing);
-  }
+  if (lastHumanizedText && el.speedSelect.value === "timed") { typewriter.updateSpeed(getOptions().typing); }
 });
 
-// Typewriter transport controls
 el.pauseResumeBtn.addEventListener("click", () => {
   const snap = typewriter.getSnapshot();
   if (snap.state === "typing") typewriter.pause();
@@ -483,11 +454,48 @@ el.skipBtn.addEventListener("click", () => typewriter.skipToEnd());
 
 el.retypeBtn.addEventListener("click", () => {
   if (!lastHumanizedText) return;
+  if (el.outputViewToggle) el.outputViewToggle.value = "typed";
   typewriter.start(lastHumanizedText, getOptions().typing);
   setStatus("Replaying word-by-word typing...");
 });
 
-// Copy, Download & Mobile Share
+if (el.outputViewToggle) {
+  el.outputViewToggle.addEventListener("change", () => {
+    if (!lastPipelineResult) return;
+    const view = el.outputViewToggle.value;
+    if (view === "typed") {
+      typewriter.stop();
+      setOutputView("typed", lastPipelineResult, lastRawInput, lastHumanizedText);
+      typewriter.load(lastHumanizedText, getOptions().typing);
+      typewriter.skipToEnd();
+    } else {
+      typewriter.stop();
+      setOutputView(view, lastPipelineResult, lastRawInput, lastHumanizedText);
+      setStatus(view === "diff" ? "Showing before → after diff." : "Showing auditable change trail.");
+    }
+  });
+}
+
+if (el.auditDownloadBtn) {
+  el.auditDownloadBtn.addEventListener("click", () => {
+    if (!lastPipelineResult) { setStatus("Humanize text first.", true); return; }
+    const md = auditToMarkdown(buildAuditTrail(lastPipelineResult));
+    const base = (loadedFilename || "humanized").replace(/\.[^.]+$/, "");
+    downloadText(`${base}-audit.md`, md, "text/markdown;charset=utf-8");
+    setStatus("Downloaded audit trail.");
+  });
+}
+
+if (el.diffDownloadBtn) {
+  el.diffDownloadBtn.addEventListener("click", () => {
+    if (!lastPipelineResult) { setStatus("Humanize text first.", true); return; }
+    const base = (loadedFilename || "humanized").replace(/\.[^.]+$/, "");
+    const u = diffToUnified(lastRawInput, lastHumanizedText, { beforeHeader: "Original", afterHeader: "Humanized" });
+    downloadText(`${base}.diff`, u || "(no differences)\n", "text/plain;charset=utf-8");
+    setStatus("Downloaded diff.");
+  });
+}
+
 el.copyOutputBtn.addEventListener("click", async () => {
   const out = lastHumanizedText || el.typedText.textContent;
   if (!out) return;
@@ -496,12 +504,9 @@ el.copyOutputBtn.addEventListener("click", async () => {
     setStatus("Copied humanized text to clipboard.");
   } catch {
     const tmp = document.createElement("textarea");
-    tmp.value = out;
-    tmp.style.cssText = "position:fixed;left:-9999px;";
-    document.body.appendChild(tmp);
-    tmp.select();
-    const ok = document.execCommand("copy");
-    tmp.remove();
+    tmp.value = out; tmp.style.cssText = "position:fixed;left:-9999px;";
+    document.body.appendChild(tmp); tmp.select();
+    const ok = document.execCommand("copy"); tmp.remove();
     setStatus(ok ? "Copied humanized text to clipboard." : "Copy blocked by browser; select text manually.", !ok);
   }
 });
@@ -509,21 +514,20 @@ el.copyOutputBtn.addEventListener("click", async () => {
 el.downloadBtn.addEventListener("click", () => {
   const out = lastHumanizedText || el.typedText.textContent;
   if (!out) return;
-  const filename = buildDownloadFilename(loadedFilename || "humanized-text.txt");
-  if (window.AndroidBridge && typeof window.AndroidBridge.saveTextFile === "function") {
-    window.AndroidBridge.saveTextFile(filename, out);
-    setStatus(`Saving "${filename}"...`);
-    return;
+  const format = (el.downloadFormatSelect && el.downloadFormatSelect.value) || "txt";
+  const base = (loadedFilename || "humanized-text.txt").replace(/\.[^.]+$/, "");
+  const ext = format === "docx" ? "docx" : format === "md" ? "md" : "txt";
+  const filename = `${base}-humanized.${ext}`;
+  if (window.AndroidBridge && typeof window.AndroidBridge.saveTextFile === "function" && format !== "docx") {
+    window.AndroidBridge.saveTextFile(filename, out); setStatus(`Saving "${filename}"...`); return;
   }
-  const blob = new Blob([out], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  if (format === "docx") {
+    const bytes = buildDocx(out);
+    downloadBytes(filename, bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    setStatus(`Downloaded "${filename}".`); return;
+  }
+  const mime = format === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8";
+  downloadText(filename, out, mime);
   setStatus(`Downloaded "${filename}".`);
 });
 
@@ -532,18 +536,11 @@ if (typeof navigator.share === "function") {
   el.shareBtn.addEventListener("click", async () => {
     const out = lastHumanizedText || el.typedText.textContent;
     if (!out) return;
-    try {
-      await navigator.share({
-        title: loadedFilename ? buildDownloadFilename(loadedFilename) : "Humanized Text",
-        text: out
-      });
-    } catch {
-      /* user cancelled share sheet */
-    }
+    try { await navigator.share({ title: loadedFilename ? buildDownloadFilename(loadedFilename) : "Humanized Text", text: out }); }
+    catch { /* user cancelled share sheet */ }
   });
 }
 
-// Theme toggle
 el.themeToggle.addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = next;
@@ -551,64 +548,22 @@ el.themeToggle.addEventListener("click", () => {
   try { localStorage.setItem("humanizzer-theme", next); } catch {}
 });
 
-// Install App (PWA beforeinstallprompt + iOS + local launcher fallback)
-const isStandalone = () =>
-  matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 function syncInstallButtons() {
-  if (isStandalone()) {
-    el.installAppBtn.textContent = "App Installed";
-    el.installCardBtn.textContent = "Running as App";
-    el.installAppBtn.disabled = true;
-    el.installCardBtn.disabled = true;
-  }
+  if (isStandalone()) { el.installAppBtn.textContent = "App Installed"; el.installCardBtn.textContent = "Running as App"; el.installAppBtn.disabled = true; el.installCardBtn.disabled = true; }
 }
-
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredInstallPrompt = e;
-  el.installAppBtn.hidden = false;
-  el.installCardBtn.textContent = "Install App Now";
-});
-
-window.addEventListener("appinstalled", () => {
-  deferredInstallPrompt = null;
-  syncInstallButtons();
-  setStatus("Humanizzer installed! Launch it anytime from your home screen or desktop.");
-});
-
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; el.installAppBtn.hidden = false; el.installCardBtn.textContent = "Install App Now"; });
+window.addEventListener("appinstalled", () => { deferredInstallPrompt = null; syncInstallButtons(); setStatus("Humanizzer installed! Launch it anytime from your home screen or desktop."); });
 async function triggerInstall() {
-  if (deferredInstallPrompt) {
-    deferredInstallPrompt.prompt();
-    const choice = await deferredInstallPrompt.userChoice;
-    if (choice?.outcome === "accepted") {
-      setStatus("Installing Humanizzer locally...");
-    }
-    deferredInstallPrompt = null;
-    return;
-  }
-
+  if (deferredInstallPrompt) { deferredInstallPrompt.prompt(); const choice = await deferredInstallPrompt.userChoice; if (choice?.outcome === "accepted") { setStatus("Installing Humanizzer locally..."); } deferredInstallPrompt = null; return; }
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
   el.installHint.hidden = false;
-  if (isIos) {
-    el.installHint.innerHTML =
-      "<strong>iPhone / iPad:</strong> Tap the Safari <strong>Share</strong> button, then tap <strong>Add to Home Screen</strong> to install Humanizzer with offline support.";
-  } else {
-    el.installHint.innerHTML =
-      "<strong>Install locally:</strong> Click your browser's <strong>Install app</strong> icon in the address bar (on HTTPS or <code>localhost</code>), or run <code>npm start</code> / <code>start-humanizzer.bat</code> to open Humanizzer in its own standalone window.";
-  }
+  if (isIos) { el.installHint.innerHTML = "<strong>iPhone / iPad:</strong> Tap the Safari <strong>Share</strong> button, then tap <strong>Add to Home Screen</strong> to install Humanizzer with offline support."; }
+  else { el.installHint.innerHTML = "<strong>Install locally:</strong> Click your browser's <strong>Install app</strong> icon in the address bar (on HTTPS or <code>localhost</code>), or run <code>npm start</code> / <code>start-humanizzer.bat</code> to open Humanizzer in its own standalone window."; }
   el.installHint.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-
 el.installAppBtn.addEventListener("click", triggerInstall);
 el.installCardBtn.addEventListener("click", triggerInstall);
 syncInstallButtons();
-
-// Register offline Service Worker
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
-  });
-}
-
+if ("serviceWorker" in navigator) { window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); }); }
 updateInputMeta();
