@@ -1,6 +1,6 @@
 {
   "name": "humanizzer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Installable local AI text humanizer and file cleaner built on Wikipedia's Signs of AI Writing guide, with word-by-word legible typing under 1 hour and zero usage limits.",
   "type": "module",
   "bin": {
@@ -23,6 +23,21 @@
   },
   "author": "Motius",
   "license": "MIT",
+  "keywords": [
+    "ai-humanizer",
+    "text-humanizer",
+    "humanize-ai-text",
+    "ai-writing",
+    "unicode-cleaner",
+    "wp-aisigns",
+    "signs-of-ai-writing",
+    "pwa",
+    "offline",
+    "docx-parser",
+    "pdf-extractor",
+    "readability",
+    "cli"
+  ],
   "funding": {
     "type": "buymesoda",
     "url": "https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13"

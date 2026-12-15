@@ -49,7 +49,64 @@ Every rewrite is deterministic, on-device, and grounded in [Wikipedia: Signs of 
 
 ---
 
-## Install & Run Locally — Zero Limits
+## Why Humanizzer (vs. other free humanizers)
+
+Humanizzer is **local, deterministic, and auditable** — the only installable,
+on-device humanizer grounded in [Wikipedia's Signs of AI writing](https://en.wikipedia.org/wiki/Signs_of_AI_writing) with a complete,
+reproducible change trail.
+
+| Capability | Humanizzer | LLM-based humanizers | Rule-only scripts |
+|---|---|---|---|
+| **Runs 100% offline** — no API keys, no network | ✅ | ❌ (need provider keys) | ✅ |
+| **Installable PWA** (iOS, Android, desktop) | ✅ | ❌ | ❌ |
+| **Deterministic & reproducible** output | ✅ | ❌ (non-deterministic) | ✅ |
+| **Full audit trail** of every edit (WP ref + before→after) | ✅ | ❌ | ❌ |
+| **Readability metrics** (Flesch, FK, Gunning Fog, burstiness) | ✅ | some | ❌ |
+| **Human-likeness score** (before vs. after) | ✅ | some | ❌ |
+| **Pure-JS DOCX/PDF/HTML/RTF parsing** (no deps) | ✅ | via libs | ❌ |
+| **DOCX export** | ✅ | ✅ | ❌ |
+| **Context-aware Unicode preservation** (emoji, ZWJ, flags, CJK) | ✅ | ❌ | partial |
+| **Word-by-word typing (< 1 hr guaranteed)** | ✅ | ❌ | ❌ |
+| **Word/file limits or subscriptions** | none | often | none |
+
+Humanizzer does **not** claim to "bypass AI detectors." It removes the
+Wikipedia-documented tells that trigger them — transparently, with a full audit
+trail you can export and review.
+
+---
+
+## Premium Features
+
+### Readability & Human-Likeness Scoring
+Every humanization reports a before/after profile:
+- **WP:AISIGNS tell density** (0–100, lower is cleaner)
+- **Human-likeness** score (0–100, higher reads more human) blending tell density, sentence-length burstiness, lexical diversity, and word length
+- **Readability**: Flesch Reading Ease, Flesch-Kincaid Grade, Gunning Fog, burstiness, type-token ratio
+
+### Auditable Change Trail
+Because Humanizzer is rule-based, every edit is logged with its Wikipedia
+reference, rule id, line, original text, and replacement — exportable as
+Markdown from the UI or CLI:
+
+```bash
+humanizzer essay.docx --audit
+humanizzer essay.docx --report        # scores + metrics + audit table -> Markdown
+```
+
+### Diff View & Folder Batching
+- **`--diff`** prints a unified diff (original → humanized) for review.
+- **`-r / --recursive`** walks a folder and humanizes every supported file.
+- **`--format docx|md|txt`** exports results in the format you need.
+
+```bash
+humanizzer ./essays -r --write               # clean a whole folder
+humanizzer draft.md --diff                   # review exactly what changed
+humanizzer notes.txt --format docx --write   # export cleaned prose as .docx
+```
+
+---
+
+
 
 Humanizzer has **no word limits, no file caps, no API keys, no telemetry, and no subscriptions**. Download the release for your OS or install directly from your browser:
 
@@ -137,7 +194,7 @@ Instead of dumping a wall of text all at once, Humanizzer streams your cleaned p
 humanizzer/
 ├── index.html                 # Cross-platform responsive PWA shell
 ├── styles.css                 # Dark & light themes, mobile-first layout
-├── app.js                     # Multi-file queue, inspector, PWA install & typewriter UI
+├── app.js                     # Multi-file queue, inspector, metrics, diff & typewriter UI
 ├── manifest.webmanifest       # Installable PWA manifest with PNG app icons
 ├── sw.js                      # Offline Service Worker cache
 ├── bin/humanizzer.mjs         # Standalone app launcher & unlimited local CLI
@@ -148,6 +205,11 @@ humanizzer/
 │   ├── ai-signs.js            # Wikipedia WP:AISIGNS detector & prose humanizer
 │   ├── file-parser.js         # Pure-JS TXT/MD/DOCX/PDF/HTML/RTF parser
 │   ├── typewriter.js          # Sub-1-hour word-by-word typing scheduler
+│   ├── readability.js         # Flesch / Flesch-Kincaid / Gunning Fog / burstiness / TTR
+│   ├── human-likeness.js      # 0–100 human-likeness score (deterministic)
+│   ├── diff.js                # Word-level & unified diff for before/after review
+│   ├── audit.js               # Auditable change trail (WP ref + before→after)
+│   ├── docx-writer.js         # Pure-JS .docx export (STORE zip, CRC32)
 │   └── humanizer.js           # Unified inspection & humanization pipeline
 ├── assets/                    # App icons & animated README demos
 └── test/humanizzer.test.mjs   # Automated Node test suite
