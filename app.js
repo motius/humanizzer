@@ -548,6 +548,160 @@ el.themeToggle.addEventListener("click", () => {
   try { localStorage.setItem("humanizzer-theme", next); } catch {}
 });
 
+// ===== OS picker: easy install buttons per platform =====
+const RELEASES_URL = "https://github.com/motius/humanizzer/releases/latest";
+const WEB_APP_URL = "https://motius.github.io/humanizzer/";
+
+const OS_INSTALL = {
+  windows: {
+    label: "Windows",
+    buttons: [
+      { text: "Download .exe installer", href: RELEASES_URL, kind: "primary" },
+      { text: "Download portable .zip", href: RELEASES_URL, kind: "secondary" },
+      { text: "Open Web App (PWA)", href: WEB_APP_URL, kind: "ghost" }
+    ],
+    steps: [
+      "Run the <code>.exe</code> installer — it adds Desktop &amp; Start Menu shortcuts.",
+      "Or unzip the portable <code>.zip</code> and double-click <code>start-humanizzer.bat</code>.",
+      "No admin rights needed for the portable build. 100% offline after install."
+    ],
+    cli: "npm install -g humanizzer"
+  },
+  macos: {
+    label: "macOS",
+    buttons: [
+      { text: "Download .dmg", href: RELEASES_URL, kind: "primary" },
+      { text: "Download .tar.gz", href: RELEASES_URL, kind: "secondary" },
+      { text: "Open Web App (PWA)", href: WEB_APP_URL, kind: "ghost" }
+    ],
+    steps: [
+      "Open the <code>.dmg</code> and drag <strong>Humanizzer.app</strong> to <strong>Applications</strong>.",
+      "First launch: right-click &rarr; <strong>Open</strong> to approve the Gatekeeper prompt.",
+      "Apple Silicon &amp; Intel both supported. Offline after first run."
+    ],
+    cli: "npm install -g humanizzer"
+  },
+  linux: {
+    label: "Linux",
+    buttons: [
+      { text: "Download .deb", href: RELEASES_URL, kind: "primary" },
+      { text: "Download .tar.gz", href: RELEASES_URL, kind: "secondary" },
+      { text: "Open Web App (PWA)", href: WEB_APP_URL, kind: "ghost" }
+    ],
+    steps: [
+      "Ubuntu/Debian: <code>sudo apt install ./humanizzer_all.deb</code>",
+      "Or extract the <code>.tar.gz</code> and run <code>./install.sh</code>.",
+      "Works on most distros with a modern Chromium browser."
+    ],
+    cli: "npm install -g humanizzer"
+  },
+  android: {
+    label: "Android",
+    buttons: [
+      { text: "Download .apk", href: RELEASES_URL, kind: "primary" },
+      { text: "Open Web App (PWA)", href: WEB_APP_URL, kind: "secondary" }
+    ],
+    steps: [
+      "Open the <code>.apk</code> — allow &ldquo;Install from unknown sources&rdquo; if prompted.",
+      "Or open the Web App in Chrome and tap <strong>Install App</strong> for the PWA.",
+      "100% offline after install. No Google account required."
+    ],
+    cli: null
+  },
+  ios: {
+    label: "iPhone & iPad",
+    buttons: [
+      { text: "Open Web App in Safari", href: WEB_APP_URL, kind: "primary" }
+    ],
+    steps: [
+      "Open the Web App in <strong>Safari</strong> (not Chrome — iOS only allows Safari to install PWAs).",
+      "Tap the <strong>Share</strong> icon, then <strong>Add to Home Screen</strong>.",
+      "Launch from your home screen — full-screen, offline-capable."
+    ],
+    cli: null
+  },
+  cli: {
+    label: "CLI / npm",
+    buttons: [
+      { text: "View on npm", href: "https://www.npmjs.com/package/humanizzer", kind: "primary" },
+      { text: "View on GitHub", href: "https://github.com/motius/humanizzer", kind: "secondary" }
+    ],
+    steps: [
+      "Requires <strong>Node.js 22+</strong>. Install the command globally:",
+      "Then run <code>humanizzer essay.docx --write</code> or pipe text: <code>pbpaste | humanizzer - | pbcopy</code>.",
+      "Folder batching: <code>humanizzer ./essays -r --write</code>. Audit: <code>--audit</code>. Diff: <code>--diff</code>."
+    ],
+    cli: "npm install -g humanizzer"
+  }
+};
+
+function detectOS() {
+  const ua = navigator.userAgent || "";
+  const platform = (navigator.userAgentData?.platform || navigator.platform || "").toLowerCase();
+  if (/android/i.test(ua)) return "android";
+  if (/iphone|ipad|ipod/i.test(ua)) return "ios";
+  if (/mac/i.test(platform) || /mac os x/i.test(ua)) return "macos";
+  if (/win/i.test(platform) || /windows/i.test(ua)) return "windows";
+  if (/linux/i.test(platform) || /x11|linux/i.test(ua)) return "linux";
+  return null;
+}
+
+function renderOsInstall(osKey) {
+  const panel = document.getElementById("osInstallPanel");
+  if (!panel) return;
+  let key = osKey;
+  if (key === "auto") {
+    const detected = detectOS();
+    key = detected || "windows";
+  }
+  const os = OS_INSTALL[key] || OS_INSTALL.windows;
+  const btnHtml = os.buttons.map((b) => {
+    const cls = b.kind === "primary" ? "btn btn-primary" : b.kind === "secondary" ? "btn btn-secondary" : "btn btn-ghost";
+    const ext = b.href.startsWith("http") ? ' target="_blank" rel="noopener noreferrer"' : "";
+    return `<a class="${cls} os-install-btn" href="${b.href}"${ext}>${b.text}</a>`;
+  }).join("");
+  const stepsHtml = os.steps.map((s) => `<li>${s}</li>`).join("");
+  let cliHtml = "";
+  if (os.cli) {
+    const id = "osCliCmd";
+    cliHtml = `<div class="os-cli-row"><code id="${id}">${esc(os.cli)}</code><button class="btn btn-ghost btn-sm" type="button" data-copy-target="${id}" aria-label="Copy install command">Copy</button></div>`;
+  }
+  const detectedNote = (osKey === "auto" && detectOS() && OS_INSTALL[detectOS()])
+    ? `<p class="os-detected-note">Detected: <strong>${esc(OS_INSTALL[detectOS()].label)}</strong></p>`
+    : "";
+  panel.innerHTML = `<div class="os-install-head"><h3>${esc(os.label)} &mdash; install in 30 seconds</h3>${detectedNote}</div><div class="os-install-buttons">${btnHtml}</div><ol class="os-install-steps">${stepsHtml}</ol>${cliHtml}`;
+  for (const btn of panel.querySelectorAll("[data-copy-target]")) {
+    btn.addEventListener("click", async () => {
+      const target = document.getElementById(btn.dataset.copyTarget);
+      if (!target) return;
+      try { await navigator.clipboard.writeText(target.textContent); setStatus("Copied install command to clipboard."); }
+      catch { setStatus("Copy blocked by browser; select the command manually.", true); }
+    });
+  }
+}
+
+function initOsPicker() {
+  const tabs = document.querySelectorAll(".os-tab");
+  if (!tabs.length) return;
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      tabs.forEach((t) => { t.classList.remove("is-active"); t.setAttribute("aria-selected", "false"); });
+      tab.classList.add("is-active");
+      tab.setAttribute("aria-selected", "true");
+      renderOsInstall(tab.dataset.os);
+    });
+  });
+  try { renderOsInstall("auto"); }
+  catch (err) { renderOsInstall("windows"); }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initOsPicker);
+} else {
+  initOsPicker();
+}
+
+// Install App (PWA beforeinstallprompt + iOS + local launcher fallback)
 const isStandalone = () => matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 function syncInstallButtons() {
   if (isStandalone()) { el.installAppBtn.textContent = "App Installed"; el.installCardBtn.textContent = "Running as App"; el.installAppBtn.disabled = true; el.installCardBtn.disabled = true; }
