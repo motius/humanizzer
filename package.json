@@ -1,0 +1,19 @@
+{
+  "name": "humanizzer",
+  "version": "1.0.0",
+  "description": "Cross-browser AI text humanizer and file cleaner built on Wikipedia's Signs of AI Writing guide, with word-by-word legible typing under 1 hour.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "serve": "python -m http.server 8321"
+  },
+  "author": "Motius",
+  "license": "MIT",
+  "funding": {
+    "type": "buymesoda",
+    "url": "https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

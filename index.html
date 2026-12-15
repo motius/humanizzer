@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="author" content="Motius">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+  <title>Humanizzer — AI Text Humanizer &amp; File Cleaner</title>
+  <meta name="description" content="Clean invisible Unicode and humanize AI-generated writing from any file using Wikipedia's Signs of AI Writing guide, typed word by word in under an hour. Runs locally on any browser, OS, or phone.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0f12'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='800' font-family='system-ui,sans-serif' fill='%237ce38b'%3EH%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = new URLSearchParams(location.search).get("theme");
+      if (!t) { try { t = localStorage.getItem("humanizzer-theme"); } catch (e) {} }
+      if (t !== "light" && t !== "dark") {
+        t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      }
+      document.documentElement.dataset.theme = t;
+      var m = document.createElement("meta");
+      m.name = "theme-color";
+      m.content = t === "light" ? "#f5f4ef" : "#0d0f12";
+      document.head.appendChild(m);
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to Humanizzer</a>
+
+  <nav class="site-nav" aria-label="Main navigation">
+    <div class="wrap nav-row">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true">H</span>
+        <span class="brand-name">Humanizzer</span>
+        <span class="brand-by">by Motius</span>
+      </a>
+      <div class="nav-links">
+        <a href="#workspace">Workspace</a>
+        <a href="#wp-guide">WP:AISIGNS Guide</a>
+        <a href="#support">Buy Me Soda</a>
+      </div>
+      <div class="nav-actions">
+        <a
+          class="soda-nav-btn"
+          href="https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Buy Me Soda for Motius"
+        >
+          <svg class="soda-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+            <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M8 7h8l-1 13H9L8 7Z"/>
+            <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M7 7h10M12 7l2-4.5M10.5 11.5h.01M13.5 14h.01M11 16.5h.01"/>
+          </svg>
+          <span>Buy Me Soda</span>
+        </a>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch color theme" title="Switch color theme">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+            <circle class="sun-core" cx="12" cy="12" r="4.5" fill="currentColor"/>
+            <path class="moon-shape" fill="currentColor" d="M12.5 3a7 7 0 0 0 8.5 8.5A8.5 8.5 0 1 1 12.5 3Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <header id="top" class="hero">
+    <div class="wrap hero-inner">
+      <p class="eyebrow">Any Browser · Any OS · Desktop &amp; Mobile</p>
+      <h1>Turn AI-sounding files &amp; text into clean, legible human writing.</h1>
+      <p class="lede">
+        Built around <a href="https://en.wikipedia.org/wiki/Signs_of_AI_writing" target="_blank" rel="noopener noreferrer">Wikipedia’s Signs of AI Writing</a>,
+        <strong>Humanizzer</strong> strips invisible Unicode artifacts, removes chatbot framing and puffery,
+        rewrites robotic phrasing, and types your cleaned text <strong>word by word in under an hour</strong> so every sentence stays legible.
+      </p>
+      <div class="pill-row">
+        <span class="pill">🔒 100% on-device — nothing uploaded</span>
+        <span class="pill">📄 Supports TXT, MD, DOCX, PDF, HTML, RTF &amp; code</span>
+        <span class="pill">⏱ Word-by-word typing guaranteed &lt; 1 hr</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="workspace" class="wrap workspace" tabindex="-1">
+    <!-- INPUT CARD -->
+    <section class="card" aria-labelledby="inputHeading">
+      <div class="card-head">
+        <div>
+          <h2 id="inputHeading">1. Input Text or Upload Any File</h2>
+          <p class="card-sub">Paste AI text, tap to upload a file from your phone or computer, or drag and drop below.</p>
+        </div>
+        <span id="fileBadge" class="file-badge" hidden></span>
+      </div>
+
+      <div id="dropZone" class="drop-zone">
+        <label class="sr-only" for="inputText">Text or file content to humanize</label>
+        <textarea
+          id="inputText"
+          placeholder="Paste AI-generated text here, or drop/upload any file (.txt, .md, .docx, .pdf, .html, .rtf, .csv, .json, source files)..."
+          spellcheck="false"
+        ></textarea>
+        <div class="drop-overlay" aria-hidden="true">Drop file to load &amp; clean</div>
+      </div>
+
+      <div class="toolbar">
+        <label class="btn btn-secondary file-btn" for="fileInput">
+          <span>Upload File</span>
+          <input id="fileInput" type="file" hidden>
+        </label>
+        <button id="pasteBtn" class="btn btn-secondary" type="button">Paste Clipboard</button>
+        <button id="sampleBtn" class="btn btn-ghost" type="button">Load AI Sample</button>
+        <button id="clearBtn" class="btn btn-ghost" type="button" disabled>Clear</button>
+        <span class="spacer"></span>
+        <span id="inputMeta" class="meta-text">0 words · 0 chars</span>
+      </div>
+
+      <!-- SETTINGS BAR -->
+      <details class="settings-panel" open>
+        <summary class="settings-summary">Humanizer &amp; Cleaning Options</summary>
+        <div class="settings-grid">
+          <div class="setting-box">
+            <label for="toneSelect" class="setting-label">Writing Tone</label>
+            <select id="toneSelect" class="select">
+              <option value="balanced" selected>Balanced Human (Natural &amp; clear)</option>
+              <option value="conversational">Conversational (Uses contractions)</option>
+              <option value="encyclopedic">Neutral Encyclopedic (Formal WP style)</option>
+            </select>
+          </div>
+          <div class="setting-box">
+            <label for="emDashSelect" class="setting-label">Em Dash Handling (WP:AIDASH)</label>
+            <select id="emDashSelect" class="select">
+              <option value="comma" selected>Replace mid-sentence — with comma</option>
+              <option value="hyphen">Replace — with hyphen (-)</option>
+              <option value="keep">Keep em dashes</option>
+            </select>
+          </div>
+          <div class="setting-box">
+            <label for="speedSelect" class="setting-label">Word-by-Word Speed (&lt; 1 hr)</label>
+            <select id="speedSelect" class="select">
+              <option value="legible" selected>Legible (160 WPM)</option>
+              <option value="brisk">Brisk (300 WPM)</option>
+              <option value="fast">Fast (600 WPM)</option>
+              <option value="timed">Custom Target (&lt; 55 min)</option>
+            </select>
+          </div>
+          <div id="customMinutesBox" class="setting-box" hidden>
+            <label for="customMinutes" class="setting-label">Target Duration: <strong id="customMinutesLabel">10 min</strong></label>
+            <input id="customMinutes" type="range" min="1" max="55" value="10" class="range">
+          </div>
+        </div>
+
+        <div class="checks-grid">
+          <label class="check"><input type="checkbox" data-opt="unicode" checked> <span>Strip invisible Unicode, bidi &amp; hidden tags</span></label>
+          <label class="check"><input type="checkbox" data-opt="typography" checked> <span>Normalize curly quotes, spaces &amp; ellipsis</span></label>
+          <label class="check"><input type="checkbox" data-opt="chatbot" checked> <span>Remove chatbot preambles, outros &amp; cutoffs</span></label>
+          <label class="check"><input type="checkbox" data-opt="markup" checked> <span>Strip oaicite tokens &amp; utm_source tags</span></label>
+          <label class="check"><input type="checkbox" data-opt="vocabulary" checked> <span>Simplify overused AI words (delve, pivotal…)</span></label>
+          <label class="check"><input type="checkbox" data-opt="copula" checked> <span>Fix copula avoidance (serves as &rarr; is)</span></label>
+          <label class="check"><input type="checkbox" data-opt="puffery" checked> <span>Tone down puffery &amp; legacy clichés</span></label>
+          <label class="check"><input type="checkbox" data-opt="superficial" checked> <span>Trim superficial &ldquo;-ing&rdquo; tack-ons</span></label>
+          <label class="check"><input type="checkbox" data-opt="parallelism" checked> <span>Flatten &ldquo;not just X, it’s Y&rdquo; parallelisms</span></label>
+          <label class="check"><input type="checkbox" data-opt="hedging" checked> <span>Clean didactic notes &amp; canned summaries</span></label>
+        </div>
+      </details>
+
+      <div class="primary-actions">
+        <button id="humanizeBtn" class="btn btn-primary" type="button" disabled>
+          Humanize &amp; Type Word-by-Word
+        </button>
+        <p id="statusMsg" class="status-msg" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- ANALYSIS & RESULTS -->
+    <section id="resultsSection" class="results-stack" hidden>
+      <!-- SCORE & STATS -->
+      <div class="card score-card">
+        <div class="score-grid">
+          <div class="score-meter">
+            <span class="score-label">WP:AISIGNS Tell Density</span>
+            <div class="score-numbers">
+              <span class="score-before">Before: <strong id="scoreBefore">0</strong>/100</span>
+              <span aria-hidden="true">&rarr;</span>
+              <span class="score-after">After: <strong id="scoreAfter">0</strong>/100</span>
+            </div>
+            <div class="bar-track" aria-hidden="true">
+              <div id="scoreBar" class="bar-fill"></div>
+            </div>
+          </div>
+          <div id="statsChips" class="chips-wrap" role="status"></div>
+        </div>
+        <div id="alertsBox" class="alerts-box"></div>
+      </div>
+
+      <!-- INSPECTOR -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>2. Signs of AI Writing &amp; Unicode Inspector</h2>
+            <p class="card-sub">Tap or hover any highlighted badge or phrase to inspect its Unicode codepoint or Wikipedia rule. Green &check;-badges are legitimate sequences kept intact.</p>
+          </div>
+        </div>
+        <div id="inspectorView" class="inspector-box" tabindex="0"></div>
+      </div>
+
+      <!-- WORD-BY-WORD TYPEWRITER OUTPUT -->
+      <div class="card output-card">
+        <div class="card-head">
+          <div>
+            <h2>3. Legible Word-by-Word Humanized Output</h2>
+            <p class="card-sub">Typed one word at a time for effortless reading, always capped under 1 hour.</p>
+          </div>
+          <label class="check auto-scroll-toggle">
+            <input id="autoScrollCheck" type="checkbox" checked>
+            <span>Auto-scroll</span>
+          </label>
+        </div>
+
+        <div class="typing-telemetry">
+          <div class="telemetry-row">
+            <span id="typingProgressText">Ready</span>
+            <span id="typingEtaText">Est: 0s</span>
+          </div>
+          <div class="bar-track bar-track--sm" aria-hidden="true">
+            <div id="typingProgressBar" class="bar-fill bar-fill--accent"></div>
+          </div>
+        </div>
+
+        <div class="typing-controls">
+          <button id="pauseResumeBtn" class="btn btn-secondary" type="button">Pause</button>
+          <button id="skipBtn" class="btn btn-secondary" type="button">Finish Instantly</button>
+          <button id="retypeBtn" class="btn btn-ghost" type="button">Replay Typing</button>
+          <span class="spacer"></span>
+          <button id="copyOutputBtn" class="btn btn-primary" type="button">Copy Text</button>
+          <button id="downloadBtn" class="btn btn-secondary" type="button">Download File</button>
+          <button id="shareBtn" class="btn btn-ghost" type="button" hidden>Share</button>
+        </div>
+
+        <div
+          id="typedOutput"
+          class="typed-output"
+          role="region"
+          aria-label="Word-by-word humanized output"
+          aria-live="off"
+        ><span id="typedText"></span><span id="typingCaret" class="caret" aria-hidden="true"></span></div>
+      </div>
+    </section>
+
+    <!-- WIKIPEDIA REFERENCE GUIDE -->
+    <section id="wp-guide" class="card guide-card" aria-labelledby="guideHeading">
+      <h2 id="guideHeading">Document Reference: Wikipedia Signs of AI Writing (WP:AISIGNS)</h2>
+      <p class="card-sub">
+        Humanizzer applies the descriptive indicators cataloged by
+        <a href="https://en.wikipedia.org/wiki/Signs_of_AI_writing" target="_blank" rel="noopener noreferrer">Wikipedia:Signs of AI writing</a>
+        alongside context-aware Unicode sanitization:
+      </p>
+      <div class="guide-grid">
+        <article class="guide-item">
+          <h3>WP:AIVOCAB &amp; WP:AISYNTAX</h3>
+          <p>Replaces overrepresented LLM vocabulary (<em>delve, tapestry, pivotal, crucial, underscore, showcase, vibrant, leverage</em>) and stiff synonyms (<em>utilized &rarr; used, authored &rarr; wrote</em>) with natural everyday words.</p>
+        </article>
+        <article class="guide-item">
+          <h3>WP:AINOCOPULA</h3>
+          <p>Restores direct <em>is / are / was / has</em> phrasing where models evade basic copulas with <em>serves as a</em>, <em>stands as a</em>, <em>boasts</em>, or <em>holds the distinction of being</em>.</p>
+        </article>
+        <article class="guide-item">
+          <h3>WP:AILEGACY &amp; WP:AIPUFFERY</h3>
+          <p>Calms inflated press-release rhetoric (<em>marking a pivotal moment, serves as a testament to, nestled in the heart of, indelible mark</em>).</p>
+        </article>
+        <article class="guide-item">
+          <h3>WP:SUPERFICIAL &amp; WP:AIPARALLEL</h3>
+          <p>Trims tacked-on <em>-ing</em> significance clauses and flattens repetitive <em>It’s not just X — it’s Y</em> / <em>not only… but also</em> reframes.</p>
+        </article>
+        <article class="guide-item">
+          <h3>WP:COLLABCOMM &amp; WP:OAICITE</h3>
+          <p>Strips conversational AI preambles/outros, knowledge-cutoff disclaimers, ChatGPT <code>oaicite</code> tokens, and <code>utm_source</code> tracking parameters.</p>
+        </article>
+        <article class="guide-item">
+          <h3>Context-Safe Unicode Cleaning</h3>
+          <p>Removes zero-width spaces, Trojan Source bidi overrides, stray variation selectors, and mixed-script lookalikes while keeping emoji ZWJ sequences, Arabic/Indic shaping, and valid flags intact.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- BUY ME SODA & SOLE CONTRIBUTOR -->
+    <section id="support" class="card soda-card" aria-labelledby="supportHeading">
+      <div class="soda-content">
+        <div class="soda-badge-wrap">
+          <span class="sole-pill">Sole Creator &amp; Only Contributor: <strong>Motius</strong></span>
+          <h2 id="supportHeading">Enjoying Humanizzer? Buy Me a Soda</h2>
+          <p>
+            Humanizzer is independently built, maintained, and solely contributed by <strong>Motius</strong> — free, open, ad-free, and 100% private in your browser.
+            If it cleaned up your files or saved you time, treat Motius to a cold soda!
+          </p>
+        </div>
+        <a
+          class="btn soda-cta"
+          href="https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg class="soda-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7.5 7.5h9l-1.1 13h-6.8l-1.1-13Z"/>
+            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6.5 7.5h11M12 7.5l2.2-4.8"/>
+            <circle cx="10.5" cy="12" r="0.9" fill="currentColor"/>
+            <circle cx="13.5" cy="14.5" r="0.9" fill="currentColor"/>
+            <circle cx="11.2" cy="17" r="0.9" fill="currentColor"/>
+          </svg>
+          <span>Buy Me Soda</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <span>Sole Contributor: <strong>Motius</strong></span>
+      <a href="https://en.wikipedia.org/wiki/Signs_of_AI_writing" target="_blank" rel="noopener noreferrer">Reference: Wikipedia Signs of AI Writing</a>
+      <a href="https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13" target="_blank" rel="noopener noreferrer">Buy Me Soda</a>
+      <span>Runs locally in any browser</span>
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

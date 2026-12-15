@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+dist/
+reference-cleanpaste/
+reference-ai-paste-cleaner/

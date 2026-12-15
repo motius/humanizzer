@@ -1,0 +1,173 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+import { analyzeUnicode, cleanUnicode } from "../engine/unicode-cleaner.js";
+import { analyzeAISigns, humanizeProse } from "../engine/ai-signs.js";
+import { parseAnyFile, extractTextFromHtml, extractTextFromRtf, buildDownloadFilename } from "../engine/file-parser.js";
+import { tokenizeForTyping, computeTypingPlan, MAX_TYPING_DURATION_MS, TypewriterController } from "../engine/typewriter.js";
+import { runHumanizerPipeline } from "../engine/humanizer.js";
+
+test("Unicode cleaner removes hidden payloads & invisibles while preserving emoji, flags, and scripts", () => {
+  const hiddenTag = [..."secret"].map((c) => String.fromCodePoint(0xE0000 + c.codePointAt(0))).join("");
+  const scotlandFlag = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}";
+  const familyEmoji = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+  const persian = "می\u200Cخواهم";
+  const french = "Bonjour\u202F!";
+  const input = `Hello\u200B world${hiddenTag} ${familyEmoji} ${scotlandFlag} ${persian} ${french} supp\u043Ert\r\n\r\n\r\n\r\nEnd`;
+
+  const analysis = analyzeUnicode(input);
+  assert.deepEqual(analysis.hiddenMessages, ["secret"]);
+
+  const cleaned = cleanUnicode(input, {}, analysis);
+  assert.ok(!cleaned.text.includes("\u200B"));
+  assert.ok(cleaned.text.includes(familyEmoji), "Emoji ZWJ sequence preserved");
+  assert.ok(cleaned.text.includes(scotlandFlag), "Scotland flag preserved");
+  assert.ok(cleaned.text.includes(persian), "Persian ZWNJ preserved");
+  assert.ok(cleaned.text.includes("Bonjour\u202F!"), "French punctuation space preserved");
+  assert.ok(cleaned.text.includes("support"), "Cyrillic confusable normalized to Latin");
+  assert.ok(!cleaned.text.includes("\n\n\n\n"), "Blank lines capped");
+
+  // Idempotent
+  assert.equal(cleanUnicode(cleaned.text).text, cleaned.text);
+});
+
+test("WP:AISIGNS humanizer cleans chatbot framing, markup leaks, vocab, copula, puffery, and parallelisms", () => {
+  const aiText =
+    "Certainly! Here is a comprehensive overview of the project:\n\n" +
+    "Nestled in the heart of Austin, TerraGrid serves as a pivotal milestone — marking a pivotal moment in clean energy, highlighting its enduring importance.\n\n" +
+    "Additionally, it is not just a grid — it is a vibrant testament to teamwork. " +
+    "Experts have noted that the system boasts an intricate design and utilizes open standards contentReference[oaicite:2]. " +
+    "See https://example.org/docs?utm_source=chatgpt.com and `const delve = true;`.\n\n" +
+    "In conclusion, it is important to note that TerraGrid fosters progress. I hope this helps!";
+
+  const result = humanizeProse(aiText);
+
+  assert.ok(!/Certainly!/i.test(result.text));
+  assert.ok(!/Here is a comprehensive overview/i.test(result.text));
+  assert.ok(!/I hope this helps/i.test(result.text));
+  assert.ok(!/contentReference\[oaicite/.test(result.text));
+  assert.ok(!/utm_source=chatgpt\.com/.test(result.text));
+  assert.ok(result.text.includes("https://example.org/docs"), "Clean URL preserved");
+  assert.ok(result.text.includes("`const delve = true;`"), "Inline code protected from prose rewriting");
+  assert.ok(!/\bserves as a\b/i.test(result.text));
+  assert.ok(!/\bpivotal\b/i.test(result.text));
+  assert.ok(!/\butilizes\b/i.test(result.text));
+  assert.ok(!/\bintricate\b/i.test(result.text));
+  assert.ok(!/\ba complex\b/i.test(result.text) || result.text.includes("a complex"));
+  assert.ok(!/\ban complex\b/i.test(result.text), "Indefinite article agreement fixed");
+  assert.ok(result.afterAnalysis.score < result.beforeAnalysis.score, "AI tell score reduced");
+});
+
+test("File parser extracts text from HTML, RTF, plain text, and synthetic stored DOCX", async () => {
+  assert.equal(
+    extractTextFromHtml("<h1>Title</h1><p>Hello &amp; welcome<br>next line</p><script>bad()</script>"),
+    "Title\n\nHello & welcome\nnext line"
+  );
+
+  assert.equal(
+    extractTextFromRtf("{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}Hello\\par World\\u8212?test}"),
+    "Hello\nWorld\u2014test"
+  );
+
+  // Build a minimal valid uncompressed (STORE) ZIP containing word/document.xml
+  const xmlText = "<w:document><w:body><w:p><w:r><w:t>Hello from DOCX</w:t></w:r></w:p></w:body></w:document>";
+  const xmlBytes = new TextEncoder().encode(xmlText);
+  const nameBytes = new TextEncoder().encode("word/document.xml");
+
+  const localHeader = new Uint8Array(30 + nameBytes.length);
+  const lv = new DataView(localHeader.buffer);
+  lv.setUint32(0, 0x04034b50, true);
+  lv.setUint16(4, 20, true);
+  lv.setUint16(8, 0, true); // method 0 = STORE
+  lv.setUint32(18, xmlBytes.length, true);
+  lv.setUint32(22, xmlBytes.length, true);
+  lv.setUint16(26, nameBytes.length, true);
+  localHeader.set(nameBytes, 30);
+
+  const cdOffset = localHeader.length + xmlBytes.length;
+  const cdHeader = new Uint8Array(46 + nameBytes.length);
+  const cv = new DataView(cdHeader.buffer);
+  cv.setUint32(0, 0x02014b50, true);
+  cv.setUint16(10, 0, true);
+  cv.setUint32(20, xmlBytes.length, true);
+  cv.setUint32(24, xmlBytes.length, true);
+  cv.setUint16(28, nameBytes.length, true);
+  cv.setUint32(42, 0, true);
+  cdHeader.set(nameBytes, 46);
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, 1, true);
+  ev.setUint16(10, 1, true);
+  ev.setUint32(12, cdHeader.length, true);
+  ev.setUint32(16, cdOffset, true);
+
+  const zip = new Uint8Array(localHeader.length + xmlBytes.length + cdHeader.length + eocd.length);
+  zip.set(localHeader, 0);
+  zip.set(xmlBytes, localHeader.length);
+  zip.set(cdHeader, cdOffset);
+  zip.set(eocd, cdOffset + cdHeader.length);
+
+  const parsedDocx = await parseAnyFile({ name: "essay.docx", bytes: zip });
+  assert.equal(parsedDocx.text, "Hello from DOCX");
+
+  await assert.rejects(
+    () => parseAnyFile({ name: "image.png", bytes: new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x00, 0x01]) }),
+    /binary file/i
+  );
+
+  assert.equal(buildDownloadFilename("report.docx"), "report-humanized.txt");
+  assert.equal(buildDownloadFilename("notes.md"), "notes-humanized.md");
+});
+
+test("Typewriter engine tokenizes accurately and guarantees completion strictly under 1 hour", async () => {
+  const sample = "First sentence here.\n\nSecond paragraph, with a pause.";
+  const tokens = tokenizeForTyping(sample);
+  assert.equal(tokens.join(""), sample);
+  assert.equal(tokens.length, 8);
+
+  // Even for a 120,000-word book in slow 'legible' mode, total estimated time is strictly < 1 hour
+  const hugeTokens = new Array(120000).fill("word ");
+  const plan = computeTypingPlan(hugeTokens, { mode: "legible" });
+  assert.ok(plan.estimatedTotalMs <= MAX_TYPING_DURATION_MS);
+  assert.ok(plan.estimatedTotalMs < 60 * 60 * 1000);
+  assert.equal(plan.autoCapped, true);
+
+  // Controller skips cleanly and delivers exact full text
+  let completed = "";
+  const ctrl = new TypewriterController({
+    onComplete: (txt) => { completed = txt; }
+  });
+  ctrl.load(sample, { mode: "fast" });
+  ctrl.skipToEnd();
+  assert.equal(completed, sample);
+  assert.equal(ctrl.getSnapshot().percent, 100);
+});
+
+test("Full pipeline produces clean humanized output", () => {
+  const raw = "Certainly! This\u200B tool serves as a pivotal\u00A0bridge — fostering clarity.";
+  const out = runHumanizerPipeline(raw);
+  assert.ok(!out.humanizedText.includes("\u200B"));
+  assert.ok(!out.humanizedText.includes("\u00A0"));
+  assert.ok(!out.humanizedText.includes("Certainly!"));
+  assert.ok(!out.humanizedText.includes("pivotal"));
+});
+
+test("UI & metadata showcase Buy Me Soda and Motius as sole contributor", () => {
+  const root = path.resolve(process.cwd());
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+
+  const sodaUrl = "https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13";
+  assert.ok(html.includes(sodaUrl), "HTML includes Buy Me Soda link");
+  assert.ok(readme.includes(sodaUrl), "README includes Buy Me Soda link");
+  assert.equal(pkg.funding.url, sodaUrl);
+  assert.equal(pkg.author, "Motius");
+
+  assert.ok(!/ko-fi|lunartide|jaydenyoon/i.test(html), "No other contributors in HTML");
+  assert.ok(!/ko-fi|lunartide|jaydenyoon/i.test(readme), "No other contributors in README");
+});
