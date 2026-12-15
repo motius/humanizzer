@@ -51,7 +51,19 @@ Every rewrite is deterministic, on-device, and grounded in [Wikipedia: Signs of 
 
 ## Install & Run Locally — Zero Limits
 
-Humanizzer has **no word limits, no file caps, no API keys, no telemetry, and no subscriptions**. Install it once and run it offline anywhere:
+Humanizzer has **no word limits, no file caps, no API keys, no telemetry, and no subscriptions**. Download the release for your OS or install directly from your browser:
+
+### Official GitHub Releases (Windows, macOS, Linux, Android)
+
+Grab the latest release from **[GitHub Releases](https://github.com/motius/humanizzer/releases/latest)**:
+
+| Platform | Package | How to Install |
+|---|---|---|
+| **Windows** | `Humanizzer-v1.1.0-windows-setup.exe` / `windows-portable.zip` | Run the `.exe` installer (adds Desktop & Start Menu shortcuts) or unzip and double-click `start-humanizzer.bat` |
+| **macOS** | `Humanizzer-v1.1.0-macos.dmg` / `macos.tar.gz` | Open `.dmg` and drag **Humanizzer.app** to **Applications** |
+| **Linux** | `humanizzer_1.1.0_all.deb` / `Humanizzer-v1.1.0-linux.tar.gz` | `sudo apt install ./humanizzer_1.1.0_all.deb` (Ubuntu/Debian) or extract `.tar.gz` and run `./install.sh` |
+| **Android** | `Humanizzer-v1.1.0-android.apk` | Install the APK directly for 100% offline mobile humanizing & file cleaning |
+| **iOS / Any Browser** | [Web App (PWA)](https://motius.github.io/humanizzer/) | In Safari: **Share → Add to Home Screen**; in Chrome/Edge: click **Install App** |
 
 ### 1. Mobile & Desktop App (PWA)
 - **Android / Windows / macOS / Linux (Chrome, Edge, Brave)**: Open Humanizzer and click **Install App** in the top bar (or your browser's address-bar install icon) to install it as a standalone offline application.

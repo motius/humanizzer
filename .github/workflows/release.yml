@@ -1,0 +1,141 @@
+name: Build & Publish Multi-OS Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading v (e.g. 1.1.0)"
+        required: true
+        default: "1.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm test
+
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      ver: ${{ steps.getver.outputs.ver }}
+      tag: ${{ steps.getver.outputs.tag }}
+    steps:
+      - id: getver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VER="${{ inputs.version }}"
+            TAG="v${VER#v}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VER="${TAG#v}"
+          fi
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    needs: [test, version]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Windows NSIS Installer & Portable ZIP
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File packaging\windows\build-windows.ps1 -Version "${{ needs.version.outputs.ver }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: dist/*
+
+  build-linux:
+    needs: [test, version]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Debian .deb and Linux .tar.gz
+        run: bash packaging/linux/build-linux.sh "${{ needs.version.outputs.ver }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux
+          path: dist/*
+
+  build-macos:
+    needs: [test, version]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build macOS .dmg and .app.tar.gz
+        run: bash packaging/macos/build-macos.sh "${{ needs.version.outputs.ver }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos
+          path: dist/*
+
+  build-android:
+    needs: [test, version]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - name: Build signed Android .apk
+        run: bash packaging/android/build-android.sh "${{ needs.version.outputs.ver }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-android
+          path: dist/*
+
+  publish-release:
+    needs: [version, build-windows, build-linux, build-macos, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        run: |
+          cd release-files
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ needs.version.outputs.tag }}"
+          VER="${{ needs.version.outputs.ver }}"
+          cat > release-notes.md <<EOF
+          ## Humanizzer ${TAG} — Cross-Platform Local Releases
+
+          Installable **Humanizzer** builds for every platform — 100% local, zero limits, grounded in [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Signs_of_AI_writing), with word-by-word legible typing under 1 hour.
+
+          ### Downloads
+          - **Windows**: \`Humanizzer-v${VER}-windows-setup.exe\` (GUI installer) or \`Humanizzer-v${VER}-windows-portable.zip\`
+          - **macOS**: \`Humanizzer-v${VER}-macos.dmg\` (drag to Applications) or \`Humanizzer-v${VER}-macos.tar.gz\`
+          - **Linux**: \`humanizzer_${VER}_all.deb\` (Ubuntu/Debian) or \`Humanizzer-v${VER}-linux.tar.gz\` (all distros)
+          - **Android**: \`Humanizzer-v${VER}-android.apk\` (standalone offline APK)
+          - **Checksums**: \`SHA256SUMS.txt\`
+
+          Sole Contributor: **Motius** · [Buy Me Soda](https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13)
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-files/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" release-files/* \
+              --title "Humanizzer ${TAG}" \
+              --notes-file release-notes.md
+          fi

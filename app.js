@@ -510,6 +510,11 @@ el.downloadBtn.addEventListener("click", () => {
   const out = lastHumanizedText || el.typedText.textContent;
   if (!out) return;
   const filename = buildDownloadFilename(loadedFilename || "humanized-text.txt");
+  if (window.AndroidBridge && typeof window.AndroidBridge.saveTextFile === "function") {
+    window.AndroidBridge.saveTextFile(filename, out);
+    setStatus(`Saving "${filename}"...`);
+    return;
+  }
   const blob = new Blob([out], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
