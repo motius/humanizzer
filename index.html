@@ -96,7 +96,16 @@
     </section>
     <section id="install" class="card install-card" aria-labelledby="installHeading">
       <div class="card-head"><div><h2 id="installHeading">Install &amp; Run Locally — Zero Limits, Offline Ready</h2><p class="card-sub">Install Humanizzer once and use it as a standalone app with no word caps, no sign-in, and no API fees.</p></div><button id="installCardBtn" class="btn btn-primary" type="button">Install App</button></div>
-      <div class="guide-grid"><article class="guide-item"><h3>Desktop &amp; Android (PWA)</h3><p>Click <strong>Install App</strong> above (or the browser address bar install icon) in Chrome, Edge, or Brave to launch Humanizzer in its own app window offline.</p></article><article class="guide-item"><h3>iPhone &amp; iPad (iOS / iPadOS)</h3><p>Open in Safari, tap the <strong>Share</strong> icon, and choose <strong>Add to Home Screen</strong>. Humanizzer opens full-screen like a native app.</p></article><article class="guide-item"><h3>Local Launcher &amp; CLI (Any OS)</h3><p>Run <code>npm start</code> (or double-click <code>start-humanizzer.bat</code> / <code>.sh</code>) for a standalone local window, or <code>npx humanizzer file.docx --write</code> in your terminal.</p></article></div>
+      <div class="os-tabs" role="tablist" aria-label="Choose your operating system">
+        <button class="os-tab is-active" type="button" data-os="auto" role="tab" aria-selected="true">Auto-detect</button>
+        <button class="os-tab" type="button" data-os="windows" role="tab" aria-selected="false">Windows</button>
+        <button class="os-tab" type="button" data-os="macos" role="tab" aria-selected="false">macOS</button>
+        <button class="os-tab" type="button" data-os="linux" role="tab" aria-selected="false">Linux</button>
+        <button class="os-tab" type="button" data-os="android" role="tab" aria-selected="false">Android</button>
+        <button class="os-tab" type="button" data-os="ios" role="tab" aria-selected="false">iOS</button>
+        <button class="os-tab" type="button" data-os="cli" role="tab" aria-selected="false">CLI / npm</button>
+      </div>
+      <div id="osInstallPanel" class="os-install-panel" role="tabpanel" aria-live="polite"></div>
       <p id="installHint" class="install-hint" hidden></p>
     </section>
     <section id="wp-guide" class="card guide-card" aria-labelledby="guideHeading">
