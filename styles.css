@@ -881,3 +881,54 @@ textarea::placeholder {
   .caret { animation: none; }
   .btn, .bar-fill { transition: none; }
 }
+
+/* ===== Premium: metrics, diff, audit, output toolbar (v1.2) ===== */
+
+.metrics-card { padding: 18px 20px; }
+.metrics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+@media (max-width: 720px) { .metrics-grid { grid-template-columns: 1fr; } }
+
+.metric-block { display: flex; flex-direction: column; gap: 10px; }
+.metric-footnote { font-size: 12px; color: var(--ink-mute); margin: 2px 0 0; line-height: 1.4; }
+
+.readability-box { display: flex; flex-direction: column; gap: 6px; }
+.metric-row {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 10px; padding: 6px 10px; border-radius: 8px;
+  background: rgba(125, 125, 125, 0.06);
+}
+.metric-label { font-size: 13px; color: var(--ink); }
+.metric-label em { color: var(--ink-mute); font-style: normal; font-size: 11px; }
+.metric-values { font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+.metric-before { color: var(--ink-mute); }
+.metric-after { font-weight: 600; }
+.metric-delta { font-size: 11px; margin-left: 4px; }
+.metric-delta.up { color: #7ce38b; }
+.metric-delta.down { color: #ff8d8d; }
+.metric-delta.flat { color: var(--ink-mute); }
+
+.output-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 10px 0 6px; border-bottom: 1px solid rgba(125,125,125,0.12);
+  margin-bottom: 10px;
+}
+.select--sm { padding: 6px 10px; font-size: 13px; }
+
+/* Diff inline */
+#typedText del { background: rgba(255, 90, 90, 0.18); text-decoration: line-through; color: #ff9d9d; border-radius: 3px; padding: 0 1px; }
+#typedText ins { background: rgba(124, 227, 139, 0.18); text-decoration: none; color: #9ff0a8; border-radius: 3px; padding: 0 1px; }
+
+/* Audit table */
+.audit-table-wrap { overflow-x: auto; }
+.audit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.audit-table th, .audit-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid rgba(125,125,125,0.14); vertical-align: top; }
+.audit-table th { color: var(--ink-mute); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
+.audit-table td:nth-child(1) { color: var(--ink-mute); white-space: nowrap; }
+.audit-table td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.audit-table td:nth-child(3) { white-space: nowrap; }
+.audit-more { font-size: 12px; color: var(--ink-mute); margin-top: 8px; }
