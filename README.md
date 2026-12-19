@@ -271,3 +271,7 @@ Humanizzer is free, open source (MIT), ad-free, and runs locally without limits.
 </p>
 
 **[https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13](https://buymesoda.com/lllcuDCr25N1a1peiKOCl22Oaf13)**
+
+## Development
+
+Small documentation improvements are welcome.
